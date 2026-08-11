@@ -9,6 +9,7 @@ permalink: /projects/
 ## 项目列表
 
 - [my-blog 个人博客](./my-blog/) — 基于 VuePress 的静态博客，本站的完整搭建过程
+- [LostAndFound 失误招领后端](./laf/) — 基于Spring Boot、MySql、Redis以及Spring AI 实现的智能招领后端程序
 
 ## 如何新增一个项目的文档
 
