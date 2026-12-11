@@ -9,3 +9,9 @@ deploy.sh
 
 .DS_Store
 *.log
+
+# JetBrains
+.idea/
+
+# Obsidian 工作区配置
+.obsidian/
