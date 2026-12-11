@@ -1,428 +1,50 @@
 /**
  * ============================================================
- *  Jason's Blog · 自定义主题样式
- *  风格：简约 / 质感 / 毛玻璃（Glassmorphism）
+ *  Jason's Blog · 全局样式
+ *  视觉体系见 README「首页与视觉体系」：
+ *  - 首页 PersonalHome.vue、笔记与工作台 journal.css、正文 note-reading.css
+ *    各自覆盖页面级颜色令牌；
+ *  - 本文件只提供站点兜底令牌、选中色、滚动条与页面切换过渡。
  * ============================================================
  */
 
 /* ------------------------------------------------------------
- * 1. 主题色板（黛蓝 · 低饱和莫兰迪色系）
+ * 1. 兜底令牌（纸面墨绿，与 journal.css / PersonalHome 保持一致）
  * ------------------------------------------------------------ */
 :root {
-  /** 品牌色 */
-  --vp-c-brand-1: #3f5d7d;
-  --vp-c-brand-2: #56789c;
-  --vp-c-brand-3: #7f9cb8;
-  --vp-c-brand-soft: rgb(63 93 125 / 0.14);
+  --vp-c-brand-1: #456048;
+  --vp-c-brand-2: #5c744e;
+  --vp-c-brand-3: #81926a;
+  --vp-c-brand-soft: #dfe7d1;
 
-  /** 背景颜色 */
-  --vp-c-bg: #f7f8fa;
-  --vp-c-bg-alt: #f2f4f7;
-  --vp-c-bg-elv: rgb(255 255 255 / 0.82);
-  --vp-c-bg-soft: #f2f4f7;
+  --vp-c-bg: #faf9f5;
+  --vp-c-bg-alt: #f4eee0;
+  --vp-c-bg-elv: #fffaf0;
+  --vp-c-bg-soft: #f2ead8;
 
-  /** 文本颜色 */
-  --vp-c-text-1: rgb(40 48 60);
-  --vp-c-text-2: rgb(40 48 60 / 0.76);
-  --vp-c-text-3: rgb(40 48 60 / 0.52);
+  --vp-c-text-1: #373d31;
+  --vp-c-text-2: #695e4b;
+  --vp-c-text-3: rgb(105 94 75 / 0.62);
 
-  /** 导航栏背景（半透明，配合 backdrop-filter 实现毛玻璃） */
-  --vp-nav-bg-color: rgb(247 248 250 / 0.62);
+  --vp-nav-bg-color: #faf9f5ed;
 
-  /** 首页 Hero 标题渐变色（覆盖默认的紫色渐变） */
-  --vp-bg-home-hero-name: linear-gradient(315deg, var(--vp-c-brand-3) 10%, var(--vp-c-brand-1) 55%, var(--vp-c-brand-2) 100%);
-
-  /** 毛玻璃通用变量 */
-  --glass-bg: rgb(255 255 255 / 0.58);
-  --glass-bg-strong: rgb(255 255 255 / 0.78);
-  --glass-border: rgb(15 23 42 / 0.06);
-  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.6);
-  --glass-blur: saturate(180%) blur(18px);
-  --glass-shadow: 0 8px 32px rgb(31 45 61 / 0.08);
-  --glass-shadow-hover: 0 16px 48px rgb(31 45 61 / 0.14);
-  --glass-radius: 14px;
-}
-
-/** 深色模式 */
-[data-theme="dark"] {
-  /** 品牌色 */
-  --vp-c-brand-1: #a8c3e0;
-  --vp-c-brand-2: #86a7cc;
-  --vp-c-brand-3: #6889b3;
-  --vp-c-brand-soft: rgb(168 195 224 / 0.16);
-
-  /** 背景颜色 */
-  --vp-c-bg: #101318;
-  --vp-c-bg-alt: #14181f;
-  --vp-c-bg-elv: rgb(28 32 40 / 0.82);
-  --vp-c-bg-soft: #171b22;
-
-  /** 文本颜色 */
-  --vp-c-text-1: rgb(235 238 245 / 0.88);
-  --vp-c-text-2: rgb(235 238 245 / 0.62);
-  --vp-c-text-3: rgb(235 238 245 / 0.4);
-
-  /** 导航栏背景 */
-  --vp-nav-bg-color: rgb(16 19 24 / 0.58);
-
-  /** 首页 Hero 标题渐变色 */
-  --vp-bg-home-hero-name: linear-gradient(315deg, var(--vp-c-brand-3) 10%, var(--vp-c-brand-1) 55%, var(--vp-c-brand-2) 100%);
-
-  /** 毛玻璃通用变量 */
-  --glass-bg: rgb(26 30 38 / 0.52);
-  --glass-bg-strong: rgb(30 35 44 / 0.78);
-  --glass-border: rgb(255 255 255 / 0.07);
-  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.08);
-  --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.32);
-  --glass-shadow-hover: 0 16px 48px rgb(0 0 0 / 0.44);
+  --glass-bg: rgb(255 250 240 / 0.82);
+  --glass-bg-strong: rgb(255 250 240 / 0.92);
+  --glass-border: rgb(105 94 75 / 0.14);
+  --glass-shadow: 0 8px 32px rgb(81 65 47 / 0.12);
 }
 
 /* ------------------------------------------------------------
- * 2. 全局氛围背景（整页统一的柔和光晕，缓慢漂移）
- *    —— 所有页面共享同一背景，区块间不存在任何分界线
+ * 2. 文本选中颜色
  * ------------------------------------------------------------ */
-body::before {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  content: "";
-  background:
-    radial-gradient(ellipse 75% 52% at 12% 2%, rgb(86 120 156 / 0.17), transparent 70%),
-    radial-gradient(ellipse 52% 42% at 88% 10%, rgb(127 156 184 / 0.15), transparent 70%),
-    radial-gradient(ellipse 65% 52% at 50% 96%, rgb(63 93 125 / 0.13), transparent 70%),
-    radial-gradient(ellipse 40% 32% at 32% 55%, rgb(104 137 179 / 0.08), transparent 70%);
-  animation: global-drift 32s ease-in-out infinite alternate;
-}
-
-[data-theme="dark"] body::before {
-  background:
-    radial-gradient(ellipse 75% 52% at 12% 2%, rgb(104 137 179 / 0.19), transparent 70%),
-    radial-gradient(ellipse 52% 42% at 88% 10%, rgb(86 120 156 / 0.16), transparent 70%),
-    radial-gradient(ellipse 65% 52% at 50% 96%, rgb(63 93 125 / 0.17), transparent 70%),
-    radial-gradient(ellipse 40% 32% at 32% 55%, rgb(104 137 179 / 0.09), transparent 70%);
-}
-
-@keyframes global-drift {
-  from {
-    background-position: 0% 0%, 0% 0%, 0% 0%, 0% 0%;
-  }
-
-  to {
-    background-position: 4% 3%, -4% 4%, 3% -3%, -3% 4%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body::before {
-    animation: none;
-  }
-}
-
-/** 全局胶片噪点纹理（极淡，增加质感） */
-body::after {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  pointer-events: none;
-  content: "";
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay;
-  opacity: 0.032;
-}
-
-[data-theme="dark"] body::after {
-  opacity: 0.05;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body::after {
-    content: none;
-  }
-}
-
-/* ------------------------------------------------------------
- * 3. 顶部导航栏 · 毛玻璃
- * ------------------------------------------------------------ */
-.vp-navbar {
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-}
-
-.vp-navbar:not(.home),
-.vp-navbar.screen-open {
-  border-bottom: 1px solid var(--glass-border);
-  box-shadow: 0 4px 24px rgb(31 45 61 / 0.05);
-}
-
-.vp-navbar .title {
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-/* ------------------------------------------------------------
- * 4. 博客文章卡片 · 毛玻璃
- * ------------------------------------------------------------ */
-.vp-posts .vp-post-item {
-  padding: 22px 24px !important;
-  margin: 0 0 18px !important;
-  background-color: var(--glass-bg) !important;
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  box-shadow: var(--glass-highlight), var(--glass-shadow);
-  transition:
-    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.35s,
-    background-color 0.35s !important;
-}
-
-.vp-posts .vp-post-item:hover {
-  background-color: var(--glass-bg-strong) !important;
-  border-color: rgb(127 156 184 / 0.35);
-  box-shadow: var(--glass-highlight), var(--glass-shadow-hover);
-  transform: translateY(-4px);
-}
-
-.vp-posts .vp-post-item .post-item-content :is(h2, h3, .post-title) a,
-.vp-posts .vp-post-item h2 a {
-  transition: color 0.25s;
-}
-
-/* ------------------------------------------------------------
- * 5. 个人资料卡片 · 毛玻璃
- * ------------------------------------------------------------ */
-.vp-profile {
-  background-color: var(--glass-bg) !important;
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius) !important;
-  box-shadow: var(--glass-highlight), var(--glass-shadow) !important;
-  transition:
-    box-shadow 0.35s,
-    background-color 0.35s,
-    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1) !important;
-}
-
-.vp-profile:hover {
-  background-color: var(--glass-bg-strong) !important;
-  box-shadow: var(--glass-highlight), var(--glass-shadow-hover) !important;
-  transform: translateY(-2px);
-}
-
-.vp-profile img {
-  border: 2px solid rgb(255 255 255 / 0.65);
-  box-shadow: 0 4px 16px rgb(31 45 61 / 0.14);
-}
-
-/* ------------------------------------------------------------
- * 6. 侧边栏 · 毛玻璃
- * ------------------------------------------------------------ */
-.vp-sidebar {
-  background-color: var(--glass-bg-strong) !important;
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  border-right: 1px solid var(--glass-border);
-}
-
-@media (min-width: 960px) {
-  .vp-sidebar {
-    background-color: transparent !important;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    border-right: none;
-  }
-}
-
-/* ------------------------------------------------------------
- * 7. 首页 Hero 区域（背景由全局统一光晕提供，本区无独立背景，
- *    与项目展示区天然连续，无任何分界线）
- * ------------------------------------------------------------ */
-
-.vp-home-hero {
-  position: relative;
-}
-
-.vp-home-hero .hero-container {
-  position: relative;
-  z-index: 1;
-}
-
-/** Hero 内容错落入场动画 */
-.vp-home-hero .hero-name,
-.vp-home-hero .hero-tagline,
-.vp-home-hero .hero-text,
-.vp-home-hero .actions {
-  animation: hero-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.vp-home-hero .hero-name {
-  animation-delay: 0.05s;
-}
-
-.vp-home-hero .hero-tagline {
-  --hero-o: 1;
-  animation-delay: 0.2s;
-}
-
-.vp-home-hero .hero-text {
-  --hero-o: 0.82;
-  animation-delay: 0.35s;
-}
-
-.vp-home-hero .actions {
-  animation-delay: 0.5s;
-}
-
-@keyframes hero-rise {
-  from {
-    opacity: 0;
-    transform: translateY(26px);
-  }
-
-  to {
-    opacity: var(--hero-o, 1);
-    transform: translateY(0);
-  }
-}
-
-/** Hero 标题渐变缓慢流动 */
-.vp-home-hero .hero-name {
-  background-size: 220% auto;
-  animation:
-    hero-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both,
-    hero-name-flow 9s ease-in-out 1s infinite alternate;
-}
-
-@keyframes hero-name-flow {
-  from {
-    background-position: 0% center;
-  }
-
-  to {
-    background-position: 100% center;
-  }
-}
-
-.vp-home-hero .hero-name {
-  letter-spacing: 0.01em;
-}
-
-.vp-home-hero .hero-tagline {
-  letter-spacing: 0.08em;
-}
-
-.vp-home-hero .hero-text {
-  opacity: 0.82;
-}
-
-/** 非全屏 Hero 的上下留白（与项目区形成呼吸感） */
-.vp-home-hero:not(.full) .hero-container {
-  padding-top: 128px !important;
-  padding-bottom: 112px !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .vp-home-hero .hero-name,
-  .vp-home-hero .hero-tagline,
-  .vp-home-hero .hero-text,
-  .vp-home-hero .actions {
-    animation: none;
-  }
-
-  .vp-home-hero .hero-text {
-    opacity: 0.82;
-  }
-}
-
-/* ------------------------------------------------------------
- * 8. 按钮与标签 · 轻质感
- * ------------------------------------------------------------ */
-.vp-button,
-.hero .action a {
-  border-radius: 10px !important;
-  transition:
-    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.25s,
-    background-color 0.25s,
-    border-color 0.25s !important;
-}
-
-.vp-button:hover,
-.hero .action a:hover {
-  transform: translateY(-1px);
-}
-
-/* ------------------------------------------------------------
- * 9. 通用卡片容器 · 毛玻璃
- * ------------------------------------------------------------ */
-.vp-card-wrapper {
-  background-color: var(--glass-bg);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border) !important;
-  border-radius: var(--glass-radius) !important;
-  box-shadow: var(--glass-highlight), var(--glass-shadow);
-}
-
-/* ------------------------------------------------------------
- * 9.1 首页项目展示区（卡片组件样式见 theme/components/ProjectCard.vue）
- * ------------------------------------------------------------ */
-.home-projects {
-  position: relative;
-  max-width: 960px;
-  padding: 16px 24px 8px;
-  margin: 0 auto;
-}
-
-.home-projects .projects-title {
-  padding-top: 0;
-  margin: 0 0 8px;
-  font-size: 28px;
-  font-weight: 700;
-  text-align: center;
-  border-top: none;
-}
-
-.home-projects .projects-desc {
-  margin: 0 0 28px;
-  font-size: 15px;
-  color: var(--vp-c-text-2);
-  text-align: center;
-}
-
-/** 多张卡片滚动显现时的错落延迟 */
-.home-projects .project-card:nth-child(4) {
-  transition-delay: 0.08s;
-}
-
-.home-projects .project-card:nth-child(5) {
-  transition-delay: 0.16s;
-}
-
-.home-projects .project-card:nth-child(6) {
-  transition-delay: 0.24s;
-}
-
-/* ------------------------------------------------------------
- * 10. 细节打磨
- * ------------------------------------------------------------ */
-
-/** 文本选中颜色 */
 ::selection {
-  color: #fff;
-  background: rgb(63 93 125 / 0.85);
+  color: #fffaf0;
+  background: rgb(69 96 72 / 0.85);
 }
 
-[data-theme="dark"] ::selection {
-  color: #101318;
-  background: rgb(168 195 224 / 0.85);
-}
-
-/** 滚动条 */
+/* ------------------------------------------------------------
+ * 3. 滚动条
+ * ------------------------------------------------------------ */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -433,15 +55,17 @@ body::after {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgb(127 156 184 / 0.35);
+  background: rgb(105 94 75 / 0.3);
   border-radius: 8px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgb(127 156 184 / 0.55);
+  background: rgb(105 94 75 / 0.5);
 }
 
-/** 页面切换过渡更顺滑 */
+/* ------------------------------------------------------------
+ * 4. 页面切换过渡
+ * ------------------------------------------------------------ */
 .vp-doc,
 .vp-posts,
 .vp-home {

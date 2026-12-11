@@ -1,0 +1,69 @@
+html:lang(zh-CN):has(:is(.journal-page,.journal-document,.note-masthead)) {
+  --journal-bg:#faf9f5;
+  --journal-paper:#fffbf0;
+  --journal-wash:#f2ead8;
+  --journal-edge:#d7cab1;
+  --journal-ink:#373d31;
+  --journal-muted:#695e4b;
+  --journal-green:#456048;
+  --journal-serif:Georgia,"Songti SC","Noto Serif CJK SC",serif;
+  --journal-shadow:0 2px #eee5d3,0 3px #cdbda1,0 10px 15px -13px #51412f;
+  --vp-c-bg:var(--journal-bg);
+  --vp-c-bg-soft:var(--journal-wash);
+  --vp-c-text-1:var(--journal-ink);
+  --vp-c-text-2:var(--journal-muted);
+  --vp-c-brand-1:var(--journal-green);
+  --vp-c-divider:var(--journal-edge);
+  --vp-nav-bg-color:#faf9f5ed;
+}
+html:has(:is(.journal-page,.journal-document,.note-masthead)) body::before,
+html:has(:is(.journal-page,.journal-document,.note-masthead)) body::after { content:none; }
+.journal-page { color:var(--journal-ink); overflow-wrap:anywhere; }
+.journal-shell { width:min(920px,calc(100% - 32px)); margin-inline:auto; padding-block:calc(var(--vp-nav-height,64px) + 24px) 60px; }
+.journal-cover {
+  position:relative; padding:clamp(22px,5vw,42px); padding-inline-start:clamp(30px,6vw,54px);
+  border:1px solid var(--journal-edge); border-radius:3px 9px 8px 3px; box-shadow:var(--journal-shadow);
+  background:linear-gradient(90deg,#859176 0 7px,transparent 7px),linear-gradient(110deg,#fbf6ea,#f0e7d2);
+}
+.journal-cover h1 { margin:0; font:600 clamp(31px,5vw,50px)/1.2 var(--journal-serif); }
+.journal-cover p { color:var(--journal-muted); max-width:44em; margin:12px 0 0; }
+.journal-sheet { padding:clamp(15px,3vw,27px); border:1px solid var(--journal-edge); background:var(--journal-paper); box-shadow:var(--journal-shadow); border-radius:4px; }
+.journal-page :is(button,input:not([type=file]),select,textarea) { font:inherit; }
+.journal-page :is(input:not([type=file]), select, textarea) {
+  min-height:44px; padding:8px 10px; border:1px solid #cdbda2; border-radius:4px; background:#fffcf4; color:var(--journal-ink); min-width:0;
+}
+.journal-button {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:6px 14px;
+  border:1px solid #b7b79d; border-radius:4px; background:#e6e7d3; color:#3e4c34; box-shadow:0 2px #c6c5aa;
+}
+.journal-button:active { translate:0 1px; box-shadow:0 1px #c6c5aa; }
+.journal-page :focus-visible,.journal-document :focus-visible { outline:2px solid #6f8058; outline-offset:3px; }
+.vp-doc-container:has(.journal-document) .vp-doc h2,.vp-doc-container:has(.journal-document) .vp-doc h3 { font-family:var(--journal-serif); }
+.vp-doc-container:has(.journal-document) .vp-doc h2 { border-color:var(--journal-edge); }
+.vp-doc-container:has(.journal-document) .vp-doc blockquote { background:var(--journal-wash); border-color:#a2ad89; }
+@media(prefers-reduced-motion:no-preference) {
+  .journal-cover,.vp-doc-container:has(.journal-document) .page-title,.note-masthead { animation:journal-settle .5s cubic-bezier(.2,.75,.28,1) backwards; }
+}
+@keyframes journal-settle { from { opacity:0; transform:translateY(9px); } }
+
+/* 主题菜单、搜索结果、面包屑和按钮共用同一组墨色。 */
+html:lang(zh-CN) {
+  --vp-c-brand-1:#456048;
+  --vp-c-brand-2:#5c744e;
+  --vp-c-brand-3:#81926a;
+  --vp-c-brand-soft:#dfe7d1;
+  --vp-c-bg-elv:#fffaf0;
+  --vp-c-bg-alt:#f4eee0;
+}
+html:lang(zh-CN) .vp-navbar .has-sidebar { --vp-sidebar-bg-color:#f4efe2; }
+.journal-search {
+  display:flex; align-items:center; gap:8px; min-width:0; min-height:44px;
+  padding:0 10px; border:1px solid #cbbd9f; border-radius:6px 9px 6px 6px;
+  background:#fffaf1; box-shadow:inset 0 2px 2px #b4a28224; color:#637154;
+}
+.journal-page .journal-search input[type=search] { width:100%; min-width:0; min-height:42px; padding:0; border:0; background:transparent; box-shadow:none; outline:none; }
+.journal-search:focus-within { outline:2px solid #7e9068; outline-offset:2px; }
+.journal-button { gap:7px; border-radius:5px 8px 5px 5px; box-shadow:inset 0 1px #fff9e8,0 2px #c6c5aa; }
+.journal-button:not(.ink-button) { background:linear-gradient(#f2f1df,#e0e2ca); }
+.journal-button:not(.ink-button):hover { border-color:#8e9b77; background:#e5e9d3; }
+.journal-button:disabled { opacity:.55; cursor:default; }
