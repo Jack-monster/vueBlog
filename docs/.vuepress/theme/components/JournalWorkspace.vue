@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import WorkspaceProjects from './WorkspaceProjects.vue'
+import WorkspaceProfile from './WorkspaceProfile.vue'
+import '../styles/workspace-editor.css'
 import NoteComments from './NoteComments.vue'
 import JournalIcon from "./JournalIcon.vue"
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -8,16 +11,17 @@ import JournalDate from './JournalDate.vue'
 import { blankDraft, imageReferences, importDraft, renderDraft } from '../data/draftMarkdown'
 import { ApiError, api, json } from '../data/api'
 import { loadNoteMetrics, type NoteMetrics } from '../data/useNoteStats'
-import { chinaDay, emptyWorkspace, notebookPath, refreshPublicSite, usePublicNotes, usePublicSite, type Entry, type Workspace } from '../data/workspace'
+import { chinaDay, emptyWorkspace, validImage, type Media, notebookPath, refreshAfterSave, usePublicNotes, usePublicSite, type Entry, type Workspace } from '../data/workspace'
 
 const site = usePublicSite()
 const store = ref<Workspace>(emptyWorkspace)
 const password = ref('')
 const busy = ref(false)
 const sessionKnown = ref(false)
+const visiblePassword = ref(false)
 const panels = ['工作台','内容管理','内容表现','项目管理','站点资料','媒体管理','评论管理','操作记录'] as const
 const panel = ref<typeof panels[number]>('工作台')
-const panelIcons = ['desk', 'book', 'chart', 'folder', 'card', 'image', 'book', 'clock']
+const panelIcons = ['desk', 'book', 'chart', 'folder', 'card', 'image', 'comments', 'clock']
 const heading = ref<HTMLElement>()
 const saved = computed(() => store.value.entries.filter(entry => entry.status !== 'trash'))
 const drafts = computed(() => saved.value.filter(entry => entry.status === 'draft' ||
@@ -35,9 +39,6 @@ const options = (all: string, items: string[]) => [{ value:'', label:all }, ...i
 const query = ref('')
 const filterSeries = ref('')
 const filterTag = ref('')
-const projectIndex = ref(0)
-const project = ref<Workspace['projects'][number]>()
-const profile = ref<Workspace['profile']>()
 const pending = ref<{ label: string, run: () => void }>()
 const ranking = computed(() => site.value.popular)
 const publicNotes = usePublicNotes()
@@ -72,6 +73,8 @@ watch(pending, async action => {
 let clock: ReturnType<typeof setInterval> | undefined
 
 function clearSession() {
+  panel.value = '工作台'
+  visiblePassword.value = false
   expires.value = 0
   store.value = emptyWorkspace
   pending.value = undefined
@@ -108,6 +111,7 @@ async function enter() {
   message.value = ''
   try {
     await api('/admin/session', json('POST', { password:password.value }))
+    visiblePassword.value = false
     password.value = ''
     await restoreSession()
     await nextTick()
@@ -127,17 +131,29 @@ async function exit() {
     message.value = '已退出登录。'
   } catch (error) { report(error) } finally { busy.value = false }
 }
-async function mutate(path: string, request: RequestInit, success: string) {
+async function mutate(path: string, request: RequestInit, success: string, accepted?: (result: Workspace) => boolean) {
   checkSession()
   if (!expires.value || busy.value) return false
   busy.value = true
   try {
-    store.value = await api<Workspace>(path, request)
+    message.value = ''
+    const result = await api<Workspace>(path, request)
+    if (!expires.value) return false
+    if (!result || !Array.isArray(result.projects) || !Array.isArray(result.entries) || !result.profile ||
+        (store.value.timeline !== undefined && !Array.isArray(result.timeline)) ||
+        (store.value.stackGroups !== undefined && !Array.isArray(result.stackGroups)) ||
+        !Array.isArray(result.media) || !Array.isArray(result.log) || (accepted && !accepted(result))) {
+      message.value = '服务未返回完整的保存结果，请核对后端版本和已保存的内容。'
+      return false
+    }
+    store.value = result
     message.value = success
-    void refreshPublicSite()
+    void refreshAfterSave()
     return true
   } catch (error) {
-    report(error)
+    if (accepted && error instanceof ApiError && [404, 405].includes(error.status)) {
+      message.value = '当前服务暂不支持此操作，内容尚未保存。请在后端接口更新后重试。'
+    } else report(error)
     return false
   } finally { busy.value = false }
 }
@@ -205,45 +221,24 @@ function showNotes(next: Entry['status'] | '' = '') {
   switchPanel('内容管理')
 }
 function switchPanel(next: typeof panels[number]) {
+  if (busy.value || pending.value) return
+  message.value = ''
   panel.value = next
   nextTick(() => heading.value?.focus({ preventScroll: true }))
   if (next === '内容表现') {
     if (!statsPath.value) statsPath.value = publicNotes.value[0]?.path || ''
   }
-  if (next === '项目管理') loadProject(projectIndex.value)
-  if (next === '站点资料') profile.value = JSON.parse(JSON.stringify(store.value.profile))
 }
-function loadProject(index: number) {
-  projectIndex.value = index
-  project.value = store.value.projects[index] ? JSON.parse(JSON.stringify(store.value.projects[index])) : undefined
-}
-async function saveProject(move = 0) {
-  if (!project.value?.title.trim()) { message.value = '请填写项目名称。'; return }
-  if ((project.value.docsUrl && !/^(https?:\/\/|\/(?!\/))/i.test(project.value.docsUrl)) ||
-      (project.value.sourceUrl && !/^https?:\/\//i.test(project.value.sourceUrl))) {
-    message.value = '请填写站内文档路径或 HTTP 链接。'
-    return
-  }
-  const edited = JSON.parse(JSON.stringify(project.value))
-  const index = projectIndex.value
-  const target = Math.max(0, Math.min(store.value.projects.length - 1, index + move))
-  if (await mutate('/admin/projects/' + index, json('PUT', { project:edited, position:target }), '已保存项目资料')) loadProject(target)
-}
-function saveProfile() {
-  if (!profile.value?.name.trim() || !/^https?:\/\//i.test(profile.value.github) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.value.email)
-    || !/^(https?:\/\/|\/(?!\/))/i.test(profile.value.avatar)) {
-    message.value = '请核对姓名、GitHub、邮箱和头像地址。'
-    return
-  }
-  const updated = JSON.parse(JSON.stringify(profile.value))
-  void mutate('/admin/profile', json('PUT', updated), '已保存站点资料')
-}
+
+function notify(text: string) { message.value = text }
+function ask(label: string, run: () => void) { pending.value = { label, run } }
+
 async function uploadImage(event: Event) {
   const field = event.target as HTMLInputElement
   const file = field.files?.[0]
   field.value = ''
   if (!file) return
-  if (!/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type) || file.size > 1024 * 1024) {
+  if (!validImage(file)) {
     message.value = '请选择 1 MB 以内的 PNG、JPEG、WebP、GIF 或 AVIF 图片。'
     return
   }
@@ -251,8 +246,18 @@ async function uploadImage(event: Event) {
   body.set('file', file)
   await mutate('/admin/media', { method:'POST', body }, '已添加图片 ' + file.name)
 }
-function usages(name: string) {
-  return store.value.entries.filter(note => imageReferences(note.draft.body).includes(name) || imageReferences(note.published?.body || '').includes(name))
+function usages(file: Media) {
+  const { name, url } = file
+  const used = store.value.entries.filter(note => imageReferences(note.draft.body).includes(name) ||
+    imageReferences(note.published?.body || '').includes(name)).map(entry => entry.draft.title)
+  function matches(src?: string) {
+    if (src === url) return true
+    if (!src?.startsWith('/api/v1/media/')) return false
+    try { return decodeURIComponent(src.slice('/api/v1/media/'.length)) === name } catch { return false }
+  }
+  if (matches(store.value.profile.avatar)) used.push('站点头像')
+  for (const p of store.value.projects) if (matches(p.coverUrl)) used.push(p.title + ' · 项目封面')
+  return used
 }
 function removeImage(name: string) {
   pending.value = { label:'移除图片 ' + name, run:() => mutate('/admin/media?name=' + encodeURIComponent(name),
@@ -281,9 +286,12 @@ async function exportData() {
       <div class="login-copy">
         <div class="desk-owner"><img :src="site.profile.avatar" alt="" width="48" height="48"><span>{{ site.profile.name }}</span></div>
         <h1>写作工作台</h1>
-        <p>整理草稿、预览正文，把写好的笔记放进公开档案。</p>
+        <p>登录后继续写作，整理笔记和项目。</p>
         <form class="login-form" @submit.prevent="enter">
-          <label>站长密码<input v-model="password" type="password" autocomplete="current-password" required></label>
+          <label>站长密码<span class="password-field">
+            <input v-model="password" :type="visiblePassword?'text':'password'" autocomplete="current-password" required>
+            <button type="button" aria-label="显示密码" :aria-pressed="visiblePassword" @click="visiblePassword=!visiblePassword"><JournalIcon name="eye" /></button>
+          </span></label>
           <button class="journal-button ink-button" :disabled="busy || !sessionKnown">登录工作台 <JournalIcon name="arrow-right" /></button>
         </form>
       </div>
@@ -299,14 +307,14 @@ async function exportData() {
               <JournalIcon :name="panelIcons[index]" />{{ item }}
             </button>
           </nav>
-          <button class="rail-exit" @click="exit">退出登录</button>
+          <button class="rail-exit" @click="exit"><JournalIcon name="arrow-left" /> 退出登录</button>
         </aside>
         <div class="desk-content" :aria-busy="busy">
           <header class="desk-title">
             <h1 ref="heading" tabindex="-1">{{ panel === '工作台' ? '写作工作台' : panel }}</h1>
-            <span class="local-label"><i></i> 服务端工作台</span>
+            <span class="local-label"><i></i> 已登录</span>
           </header>
-          <p v-if="message" class="notice" role="status">{{ message }}</p>
+          <p v-if="message" class="notice" :class="{ floating: panel === '项目管理' || panel === '站点资料' }" role="status">{{ message }}</p>
       <div v-if="panel === '工作台'" class="dashboard">
         <section class="dashboard-cover">
           <img src="/workspace/desk.webp" alt="" width="1160" height="773">
@@ -439,43 +447,25 @@ async function exportData() {
           <RouteLink :to="note.link">{{ publicNotes.find(item => item.path === note.link)?.title || note.link }}</RouteLink><small>阅读 {{ note.reads }} · 点赞 {{ note.likes }}</small>
         </div>
       </section>
-      <section v-else-if="panel === '项目管理'" class="journal-sheet">
-        <h2>项目资料</h2>
-        <JournalSelect :model-value="String(projectIndex)" label="选择项目" icon="folder"
-          :options="store.projects.map((item, index) => ({ value:String(index), label:item.title }))" @update:model-value="loadProject(Number($event))" />
-        <form v-if="project" class="editor" @submit.prevent="saveProject()">
-          <label>名称<input v-model="project.title" required></label><label>介绍<textarea v-model="project.description"></textarea></label>
-          <label>成果（每行一条）<textarea :value="project.highlights.join('\n')" @input="project.highlights = ($event.target as HTMLTextAreaElement).value.split('\n')"></textarea></label>
-          <label>技术标签（逗号分隔）<input :value="project.tags.join(',')" @input="project.tags = ($event.target as HTMLInputElement).value.split(',')"></label>
-          <label>项目文档<input v-model="project.docsUrl"></label><label>源码地址<input v-model="project.sourceUrl" type="url"></label>
-          <label class="check"><input v-model="project.featured" type="checkbox"> 首页精选</label>
-          <div class="actions"><button class="journal-button">保存项目</button><button type="button" class="quiet" :disabled="!projectIndex" @click="saveProject(-1)">上移并保存</button><button type="button" class="quiet" :disabled="projectIndex === store.projects.length - 1" @click="saveProject(1)">下移并保存</button></div>
-        </form>
-      </section>
-      <section v-else-if="panel === '站点资料' && profile" class="journal-sheet">
-        <h2>站点资料</h2>
-        <form class="editor" @submit.prevent="saveProfile">
-          <label>姓名<input v-model="profile.name" required></label><label>学校<input v-model="profile.school"></label><label>首页自我介绍<input v-model="profile.role"></label>
-          <label>关于页介绍<textarea v-model="profile.introduction"></textarea></label>
-          <label>当前实习单位<input v-model="profile.internship.company"></label>
-          <label>头像地址<input v-model="profile.avatar"></label><label>GitHub<input v-model="profile.github" type="url"></label><label>邮箱<input v-model="profile.email" type="email"></label>
-          <button class="journal-button">保存资料</button>
-        </form>
-      </section>
       <section v-else-if="panel === '媒体管理'" class="journal-sheet">
         <h2>媒体图片</h2><label class="upload-slip"><JournalIcon name="image" /> 添加图片<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" @change="uploadImage"></label>
         <p v-if="!store.media.length">暂无已上传图片。</p>
         <div v-for="file in store.media" :key="file.name" class="register-row">
           <img :src="file.url" alt="" width="72">
-          <div>{{ file.name }}<small>{{ usages(file.name).map(entry => entry.draft.title).join('、') || '暂无引用' }}</small></div>
-          <button class="quiet" :disabled="!!usages(file.name).length" @click="removeImage(file.name)">移除图片</button>
+          <div>{{ file.name }}<small>{{ usages(file).join('、') || '暂无引用' }}</small></div>
+          <button class="quiet" :disabled="!!usages(file).length" @click="removeImage(file.name)">移除图片</button>
         </div>
       </section>
       <NoteComments v-else-if="panel === '评论管理'" />
-      <section v-else class="journal-sheet">
+      <section v-else-if="panel === '操作记录'" class="journal-sheet">
         <h2>操作记录</h2><button class="journal-button" @click="exportData"><JournalIcon name="download" /> 导出内容</button>
         <ol><li v-for="(item, i) in store.log" :key="i"><time :datetime="item.time">{{ item.time.slice(0,16).replace('T',' ') }} UTC</time> · {{ item.action }}</li></ol>
       </section>
+      <KeepAlive>
+        <component v-if="panel === '项目管理' || panel === '站点资料'"
+          :is="panel === '项目管理' ? WorkspaceProjects : WorkspaceProfile" :key="panel" :inert="!!pending"
+          :store="store" :busy="busy" :mutate="mutate" :notify="notify" :confirm="ask" />
+      </KeepAlive>
       <form v-if="pending" class="journal-sheet confirmation" aria-label="确认操作" @submit.prevent="confirmAction">
         <strong>确认{{ pending.label }}？</strong>
         <div class="actions"><button ref="confirmButton" class="journal-button">确认操作</button><button type="button" class="quiet" @click="pending = undefined">取消</button></div>
@@ -487,7 +477,7 @@ async function exportData() {
 </template>
 
 <style scoped>
-.workspace { width:min(1130px,calc(100% - 44px)); max-width:100%; padding-top:calc(var(--vp-nav-height,64px) + 35px); }
+.workspace { width:min(1130px,calc(100% - 44px)); max-width:100%; padding-top:35px; }
 .login {
   display:grid; grid-template-columns:minmax(0, .92fr) minmax(0,1.15fr); align-items:stretch;
   border:1px solid #d3c3a5; border-radius:5px 14px 12px 5px; overflow:hidden;
@@ -497,7 +487,14 @@ async function exportData() {
 .login h1 { margin:9px 0 0; font:600 clamp(35px,5vw,62px)/1.1 var(--journal-serif); }
 .login p { margin:0 0 7px; color:#655c4b; font-size:16px; line-height:1.8; }
 .login-form,.login-form label { display:grid; gap:8px; width:100%; }
-.login-form .journal-button { justify-self:start; }
+.login-form .journal-button { width:100%; margin-top:8px; }
+.password-field { position:relative; display:flex; }
+.password-field input { width:100%; padding-right:48px!important; }
+.password-field button { position:absolute; inset:0 0 0 auto; width:44px; color:#746d5c; }
+.password-field button[aria-pressed=true] { color:#355637; background:#526f4922; }
+.login .desk-owner { color:var(--pine); }
+.login-form .journal-button:hover { background:#53704b; }
+
 .desk-owner { display:flex; align-items:center; gap:11px; font:italic 23px/1.15 Georgia,serif; }
 .desk-owner img { flex:none; object-fit:cover; padding:3px; background:#fff8e9; border:1px solid #cfc1a4; border-radius:2px; rotate:-5deg; }
 .login-photo { position:relative; margin:0; min-height:400px; background:#70563a; overflow:hidden; }
@@ -525,6 +522,8 @@ async function exportData() {
 .local-label { display:flex; align-items:center; gap:6px; white-space:nowrap; font-size:12px; color:#645a44; }
 .local-label i { width:7px; height:7px; border-radius:50%; background:#789271; }
 .notice { padding:6px 12px; margin-block:10px; background:var(--journal-wash); color:var(--journal-ink); border-left:3px solid #899776; font-size:13px; }
+.notice.floating { position:sticky; top:85px; z-index:14; background:#f1ebd6; box-shadow:0 4px 10px #56492912; line-height:1.6; }
+.desk-content { min-width:0; }
 .dashboard { display:grid; gap:18px; }
 .dashboard-cover { position:relative; isolation:isolate; overflow:hidden; border:1px solid #594d39; border-radius:5px 10px 9px 5px; min-height:253px; display:grid; align-items:end; color:#fff8e6; background:#534433; box-shadow:var(--journal-shadow); }
 .dashboard-cover img,.dashboard-cover::after { position:absolute; inset:0; width:100%; height:100%; z-index:-2; object-fit:cover; object-position:50% 56%; }
@@ -629,5 +628,6 @@ label,select { max-width:100%; }
 .trend { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; padding:10px 0; }
 .trend-day { display:grid; grid-template-rows:auto 64px auto; gap:4px; justify-items:center; color:var(--journal-muted); font-size:11px; }
 .trend-day span { width:min(22px,100%); height:max(2px,var(--bar)); align-self:end; background:#839572; border-radius:2px; }
-.confirmation { position:sticky; bottom:12px; z-index:2; }
+.confirmation { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); width:min(460px,92%); z-index:30; box-shadow:0 6px 24px #3e322845; }
+.confirmation .actions { margin-top:14px; }
 </style>

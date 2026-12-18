@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouteLink } from 'vuepress/client'
+import JournalDate from '../components/JournalDate.vue'
+import JournalIcon from '../components/JournalIcon.vue'
 import PublicationPlot from './PublicationPlot.vue'
 
 type Note = { title: string, path: string, time: string }
@@ -73,7 +75,7 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <div ref="box" class="calendar" @keydown.esc="close">
-    <div class="calendar-title"><div class="period"><h2>发布活跃</h2><small>{{ period }}</small></div>
+    <div class="calendar-title"><div class="period"><h2><JournalIcon name="calendar" /> 发布活跃</h2><small>{{ period }}</small></div>
       <span class="summary" v-if="ready"><span><b>{{ count }}</b> 篇笔记</span><span><b>{{ byDay.size }}</b> 个活跃日</span></span>
     </div>
     <div v-if="!ready" class="panel-status" role="status">正在整理发布记录…</div>
@@ -89,7 +91,7 @@ onBeforeUnmount(() => observer?.disconnect())
       </div>
 
       <div class="calendar-foot">
-        <label>查阅日期 <input type="date" :min="iso(start)" :max="today" :value="selected" @change="choose(($event.target as HTMLInputElement).value)"></label>
+        <JournalDate compact label="查阅日期" :min="iso(start)" :max="today" v-model="selected" />
         <div class="legend" aria-label="色阶对应发布篇数"><span v-for="level in 5" :key="level"><i :data-level="level-1" />{{ level === 5 ? '4+' : level-1 }}</span></div>
       </div>
       <Transition name="unfold">
@@ -111,10 +113,10 @@ onBeforeUnmount(() => observer?.disconnect())
 </template>
 
 <style scoped>
-.calendar { position:relative; margin-top:32px; padding:22px clamp(14px,3vw,30px) 12px; border:1px solid #bca382; border-radius:7px;
-  background:linear-gradient(105deg,#fff8e8cf,#f6ead3bd),url('/maple-grain.webp') center / cover;
-  color:#484435; box-shadow:inset 0 1px 1px #fff8ea,inset 0 -3px 2px #997e5740,0 3px 0 #b59b76,0 8px 11px -7px #73583c88; }
-.calendar-title,.calendar-foot,.summary,.period,.legend,.legend span,.calendar-foot label { display:flex; align-items:center; }
+.calendar { position:relative; margin-top:42px; padding:22px clamp(14px,3vw,30px) 12px; border:1px solid #cec3aa; border-radius:7px;
+  background:linear-gradient(105deg,#fffaf1ea,#f7f2e4df),url('/maple-grain.webp') center / cover;
+  color:#484435; box-shadow:inset 0 1px 1px #fff8ea,inset 0 -3px 2px #997e5740,0 2px 0 #c5b89d,0 8px 11px -7px #73583c88; }
+.calendar-title,.calendar-foot,.summary,.period,.legend,.legend span,.calendar-foot .date-field { display:flex; align-items:center; }
 .calendar-title,.calendar-foot { justify-content:space-between; gap:10px 16px; flex-wrap:wrap; }
 .period { gap:10px; }
 .period h2 { font:600 23px/1.4 var(--serif); }
@@ -126,6 +128,7 @@ onBeforeUnmount(() => observer?.disconnect())
 .plot-body { flex:1; min-width:0; }
 .plot-inner { padding:0 5px 5px 1px; }
 .months { display:grid; grid-template-columns:repeat(var(--weeks),minmax(0,1fr)); }
+.months span { min-width:0; justify-self:center; }
 .months { height:24px; white-space:nowrap; }
 
 .months,.weekdays,.calendar-foot { font:12px/1.5 var(--mono); color:#756b57; }
@@ -134,9 +137,9 @@ onBeforeUnmount(() => observer?.disconnect())
 [data-level="1"] { --shade:var(--one); } [data-level="2"] { --shade:var(--two); }
 [data-level="3"] { --shade:var(--three); } [data-level="4"] { --shade:var(--four); }
 
-.legend,.legend span,.calendar-foot label { gap:6px; } .legend { gap:12px; } .legend i { width:9px; height:9px; }
-input,.close-day,.panel-status button { min-height:44px; color:var(--brand); }
-input { font:inherit; min-width:110px; color:#645436; background:transparent; }
+.legend,.legend span,.calendar-foot .date-field { gap:6px; } .legend { gap:12px; } .legend i { width:9px; height:9px; }
+.close-day,.panel-status button { min-height:44px; color:var(--brand); }
+
 .calendar-foot { border-top:1px dashed #d7cbb5; padding-top:6px; }
 .day-notes {
   display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:clamp(8px,2vw,16px); align-items:start;

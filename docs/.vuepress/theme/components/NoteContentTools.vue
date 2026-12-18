@@ -28,7 +28,14 @@ function imageEvent(event: Event) {
 }
 function refresh() {
   if (!content) return
-  blocks.value = [...content.querySelectorAll<HTMLElement>('div[class*="language-"]')].filter(el => el.querySelector(':scope > pre'))
+  for (const pre of content.querySelectorAll('pre')) {
+    if (pre.parentElement?.matches('div[class*="language-"], .code-leaf')) continue
+    const wrapper = document.createElement('div')
+    wrapper.className = 'code-leaf'
+    pre.replaceWith(wrapper)
+    wrapper.append(pre)
+  }
+  blocks.value = [...content.querySelectorAll<HTMLElement>('div[class*="language-"], .code-leaf')].filter(el => el.querySelector(':scope > pre'))
   for (const image of content.querySelectorAll('img')) {
     if (image.complete && image.currentSrc) imageStatus(image, image.naturalWidth === 0)
   }

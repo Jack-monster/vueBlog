@@ -52,7 +52,7 @@ function goTop(event: MouseEvent) {
 <style scoped>
 .reading-stamp {
   position:fixed; right:max(18px,env(safe-area-inset-right)); bottom:calc(24px + env(safe-area-inset-bottom));
-  z-index:var(--vp-z-index-back-to-top); display:grid; place-content:center; justify-items:center; gap:2px;
+  z-index:30; display:grid; place-content:center; justify-items:center; gap:2px;
   width:52px; height:52px; color:#465b40; background:radial-gradient(circle at 32% 20%,#fffdf4,#f0e5ce);
   border:1px solid #b7a37d; border-radius:50%; box-shadow:0 3px #b9a581,0 8px 12px -6px #4c3c29a0;
   cursor:pointer;

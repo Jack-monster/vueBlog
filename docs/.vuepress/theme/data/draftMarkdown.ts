@@ -58,3 +58,21 @@ markdown.renderer.rules.image = (tokens, index, options, env: { media?: Media[] 
   return self.renderToken(tokens, index, options)
 }
 export const renderDraft = (body: string, media: Media[]) => markdown.render(body, { media })
+
+// 阅读页已有标题。省去重复的首行，历史长文中的独立章节保留在目录内。
+export function renderArticle(note: Draft, media: Media[]) {
+  const env = { media }
+  const tokens = markdown.parse(note.body, env)
+  if (tokens[0]?.type === 'heading_open' && tokens[0].tag === 'h1'
+      && tokens[1]?.content.trim() === note.title.trim()) {
+    tokens.splice(0, 3)
+  }
+  if (tokens.some(token => token.type === 'heading_open' && token.tag === 'h1')) {
+    for (const token of tokens) {
+      if (token.type === 'heading_open' || token.type === 'heading_close') {
+        token.tag = 'h' + Math.min(6, Number(token.tag[1]) + 1)
+      }
+    }
+  }
+  return markdown.renderer.render(tokens, markdown.options, env)
+}

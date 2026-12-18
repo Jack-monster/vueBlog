@@ -5,7 +5,6 @@ docs/.vuepress/.temp
 docs/.vuepress/dist
 
 deploy.sh
-.github
 
 .DS_Store
 *.log

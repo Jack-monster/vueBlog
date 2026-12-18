@@ -26,6 +26,8 @@ export interface FocusArea {
 }
 
 export interface ProjectItem {
+  slug?: string
+  coverUrl?: string
   title: string
   eyebrow: string
   description: string
@@ -37,7 +39,13 @@ export interface ProjectItem {
   featured?: boolean
 }
 
+export const projectKey = (project: ProjectItem) => project.slug || project.title
+export const projectPath = (project: ProjectItem) => project.docsUrl === '/projects/hc089ddg/'
+  ? project.docsUrl
+  : '/projects/?project=' + encodeURIComponent(projectKey(project))
+
 export interface TimelineItem {
+  projectSlug?: string
   period: string
   title: string
   subtitle: string
@@ -58,7 +66,7 @@ export const homeData = {
     caption: '窗边，写字的地方',
     message: '有些问题当时弄懂了，过一阵又会忘。写下来，下次就有地方可翻。',
     linkText: '去笔记本里翻翻',
-    link: '/notebook/',
+    link: '/blog/',
   },
   profile: {
     name: 'Jason',

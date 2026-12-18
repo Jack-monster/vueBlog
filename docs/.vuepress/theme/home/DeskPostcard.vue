@@ -31,11 +31,11 @@ function reset(event: PointerEvent) {
   <div class="postcard" @pointermove="tilt" @pointerleave="reset">
     <div class="print" :class="{ flipped }">
       <button ref="front" type="button" class="side photo" :inert="flipped" aria-label="翻看书桌明信片背面的留言" @click="flip">
-        <img :src="postcard.image" width="760" height="570" :alt="postcard.alt">
+        <img loading="lazy" :src="postcard.image" width="760" height="570" :alt="postcard.alt">
         <span class="caption">{{ postcard.caption }} <small>翻面 <JournalIcon name="refresh" /></small></span>
       </button>
       <div class="side reverse" :inert="!flipped">
-        <div class="postmark"><i>To the reader</i><button ref="back" type="button" @click="flip">看正面 <JournalIcon name="refresh" /></button></div>
+        <div class="postmark"><i>致读者</i><button ref="back" type="button" @click="flip">看正面 <JournalIcon name="refresh" /></button></div>
         <p>{{ postcard.message }}</p>
         <div class="signoff"><RouteLink :to="postcard.link">{{ postcard.linkText }} <JournalIcon name="arrow-right" /></RouteLink><i>{{ profile.name }}</i></div>
       </div>

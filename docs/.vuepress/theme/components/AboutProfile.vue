@@ -1,89 +1,158 @@
 <script setup lang="ts">
-import JournalIcon from "./JournalIcon.vue"
+import { computed } from 'vue'
+import { RouteLink } from 'vuepress/client'
+import '@fontsource/caveat/latin-600.css'
+import JournalIcon from './JournalIcon.vue'
 import PublicDataStatus from './PublicDataStatus.vue'
 import { usePublicSite } from '../data/workspace'
+import { projectPath } from '../data/home'
 import { vReveal } from '../home/reveal'
+
 const workspace = usePublicSite()
+const profile = computed(() => workspace.value.profile)
+const tools: Record<string,string> = {
+  后端开发:'code', 响应式与通信:'network', 'AI 应用':'cpu', 应用与跨端:'phone', 数据与工程:'db', 安全与认证:'shield',
+}
+const journey = computed(() => workspace.value.timeline.map(item => ({
+  ...item,
+  project: workspace.value.projects.find(p => item.projectSlug ? p.slug === item.projectSlug : p.title === item.title),
+})))
 </script>
 
 <template>
-  <main id="VPContent" class="about-profile journal-page journal-shell">
-    <header class="journal-cover profile-spread">
+  <main id="VPContent" class="about-profile journal-page">
+    <header class="about-cover">
+      <div class="panorama">
+        <img src="/journal/xian.webp" alt="秋日西安城墙上，背着小书包的猫望向城楼" fetchpriority="high">
+        <svg v-for="n in 3" :key="n" viewBox="0 0 32 32" :style="{'--n':n}" aria-hidden="true">
+          <path fill="#eeb448" d="M15 25Q14 18 2 12Q4 0 15 4L16 9L18 3Q29 2 30 12Q21 15 15 25"/>
+          <path fill="none" stroke="#b27f35" d="M16 31Q14 17 9 9M15 22Q16 16 24 9"/>
+        </svg>
+      </div>
       <div class="profile-copy">
-        <img class="portrait" :src="workspace.profile.avatar" alt="Jason 的水彩猫咪头像" width="66" height="66">
-        <h1>{{ workspace.profile.name }}</h1>
-        <p class="school">{{ workspace.profile.school }}</p>
-        <p>{{ workspace.profile.role }}{{ workspace.profile.introduction }}</p>
-        <nav class="profile-links" aria-label="联系方式">
-          <a :href="workspace.profile.github"><JournalIcon name="code" /> GitHub</a>
-          <a :href="'mailto:' + workspace.profile.email"><JournalIcon name="mail" /> 写邮件</a>
+        <div class="byline">
+          <img :src="profile.avatar" alt="" width="78" height="78">
+          <h1>关于我 <i>{{ profile.name }}</i></h1>
+        </div>
+        <p class="school"><JournalIcon name="graduate" />{{ profile.school }}</p>
+        <p class="bio">{{ profile.role }}{{ profile.introduction }}</p>
+        <nav aria-label="联系方式">
+          <a :href="profile.github" target="_blank" rel="noopener"><JournalIcon name="github" /> GitHub <JournalIcon name="arrow-up-right" /></a>
+          <a :href="'mailto:' + profile.email"><JournalIcon name="mail" /> 写邮件</a>
         </nav>
       </div>
-      <figure class="profile-photo">
-        <img src="/workspace/desk.webp" alt="窗边摊开的方格笔记本和钢笔" width="1160" height="773">
-      </figure>
     </header>
 
-    <PublicDataStatus />
-    <section class="profile-section" aria-labelledby="experience">
-      <h2 id="experience">经历</h2>
-      <ol class="timeline">
-        <li v-for="item in workspace.timeline" :key="item.title" v-reveal>
-          <small>{{ item.period }}</small>
-          <div><h3>{{ item.title }}</h3><p class="role">{{ item.subtitle }}</p><p>{{ item.description }}</p></div>
-        </li>
-      </ol>
-    </section>
+    <div class="spread">
+      <PublicDataStatus />
+      <section v-if="journey.length" aria-labelledby="experience">
+        <h2 id="experience"><JournalIcon name="compass" />我的足迹</h2>
+        <ol class="timeline">
+          <li v-for="(item,i) in journey" :key="item.title+item.period" v-reveal :style="{ '--step':Math.min(i, 3) }">
+            <span class="medal"><JournalIcon :name="item.project ? 'folder' : item.title.includes('TV') ? 'screen' : 'bag'"/></span>
+            <time>{{ item.period.replace(/NOW/i, '至今') }}</time>
+            <h3>{{ item.title }}</h3>
+            <strong>{{ item.subtitle }}</strong>
+            <p>{{ item.description }}</p>
+            <RouteLink v-if="item.project" :to="projectPath(item.project)">查看项目 <JournalIcon name="arrow-right"/></RouteLink>
+          </li>
+        </ol>
+      </section>
 
-    <section class="profile-section" aria-labelledby="skills">
-      <h2 id="skills">技术栈</h2>
-      <dl class="toolbox">
-        <div v-for="group in workspace.stackGroups" :key="group.title" v-reveal>
-          <dt>{{ group.title }}</dt>
-          <dd><span v-for="item in group.items" :key="item">{{ item }}</span></dd>
-        </div>
-      </dl>
-    </section>
+      <section v-if="workspace.stackGroups.length" v-reveal class="notepad" aria-labelledby="skills">
+        <div class="binding" aria-hidden="true"><i v-for="n in 9" :key="n"></i></div>
+        <h2 id="skills"><img src="/journal/quill.svg" width="32" height="32" alt="">技术栈</h2>
+        <dl>
+          <div v-for="group in workspace.stackGroups" :key="group.title">
+            <dt><JournalIcon :name="tools[group.title] || 'code'"/>{{ group.title }}</dt>
+            <dd>{{ group.items.join(' · ') }}</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
   </main>
 </template>
 
 <style scoped>
-.profile-spread { display:grid; grid-template-columns:minmax(0,1.16fr) minmax(0,1fr); align-items:center; gap:clamp(12px,4vw,45px); }
-.profile-copy .portrait { object-fit:cover; padding:4px; border:1px solid var(--journal-edge); background:#fffaf0; rotate:-5deg; box-shadow:var(--journal-shadow); }
-.profile-copy h1 { margin:10px 0 3px; font:italic 58px/.95 var(--journal-serif); color:var(--journal-green); }
-.profile-copy p { margin:8px 0 0; line-height:1.75; }
-.profile-copy .school { font-size:14px; font-weight:550; }
-.profile-links { display:flex; flex-wrap:wrap; gap:9px; margin-top:15px; }
-.profile-links a { display:inline-flex; min-height:40px; align-items:center; gap:5px; padding:5px 11px; border:1px solid #b7b89c; border-radius:4px; background:#e5e7d0; color:#40543b; }
-.profile-links a + a { background:#fff8e8; }
-.profile-photo { position:relative; margin:0; padding:8px 8px 17px; rotate:2deg; background:#fff9ec; border:1px solid #cdbd9d; box-shadow:1px 7px 15px #56432744; }
-.profile-photo img { display:block; width:100%; height:auto; aspect-ratio:1.47; object-fit:cover; }
-.profile-photo::before { content:""; position:absolute; z-index:1; top:-7px; left:35%; width:30%; height:17px; background:#d4c59aaf; rotate:-7deg; }
-.profile-section { margin-top:36px; }
-.profile-section > h2 { margin:0 0 12px; padding-bottom:8px; border-bottom:1px solid var(--journal-edge); font:600 27px/1.3 var(--journal-serif); }
-.timeline { list-style:none; margin:0; padding:0; }
-.timeline li { display:grid; grid-template-columns:minmax(104px,.28fr) minmax(0,1fr); align-items:start; gap:18px; padding:14px 5px; border-bottom:1px dashed var(--journal-edge); }
-.timeline small { display:inline-flex; align-items:center; gap:8px; color:#6d5a3e; font:12px/1.4 ui-monospace,monospace; padding-top:5px; }
-.timeline small::before { content:""; width:7px; height:7px; border-radius:50%; background:#8d9a77; flex:none; box-shadow:0 0 0 2px #eee5ce; }
-.timeline h3 { margin:0; font:600 21px/1.35 var(--journal-serif); }
-.timeline p { margin:4px 0 0; color:var(--journal-muted); }
-.timeline .role { color:var(--journal-green); font-size:13px; }
-.toolbox { margin:16px 0 0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
-.toolbox > div { padding:12px 14px; border:1px solid #d0c0a1; border-left:4px solid #929f7d; background:linear-gradient(90deg,#f2e8d2,#fffaf0 30%); border-radius:3px; }
-.toolbox > div:nth-child(even) { border-left-color:#b68160; }
-.toolbox dt { font:600 18px/1.4 var(--journal-serif); }
-.toolbox dd { display:flex; flex-wrap:wrap; gap:5px; margin:8px 0 0; }
-.toolbox dd span { padding:3px 7px; background:#eee7d5; border-radius:2px; color:#5b5140; font-size:12px; }
-@media(max-width:570px) {
-  .profile-spread { grid-template-columns:minmax(0,1fr); gap:19px; }
-  .profile-copy h1 { font-size:45px; }
-  .profile-photo img { aspect-ratio:2.2; }
-  .timeline li { grid-template-columns:minmax(0,1fr); gap:6px; }
+.about-cover { position:relative; isolation:isolate; overflow:hidden; min-height:clamp(385px,31vw,475px); display:grid; align-items:center; }
+.panorama { position:absolute; inset:0 0 0 auto; z-index:-1; width:min(74%,1170px); mask-image:linear-gradient(to right,transparent 8%,#000 45%),linear-gradient(#000 86%,transparent); mask-composite:intersect; }
+.panorama img { width:100%; height:100%; object-fit:cover; object-position:82% center; }
+.panorama svg { position:absolute; top:-40px; right:calc(8% * var(--n)); width:19px; }
+.profile-copy,.spread { width:var(--frame); margin-inline:auto; }
+.profile-copy { padding:40px 0 52px; }
+.byline,.school,nav,nav a,h2,dt { display:flex; align-items:center; gap:10px; }
+.byline { gap:19px; }
+.byline img { object-fit:cover; padding:4px; border:1px solid #d7cdb5; background:#fffdf6; rotate:-6deg; box-shadow:0 2px 0 #dacdb7,0 6px 11px #76552a21; }
+h1,h2,h3 { font-family:var(--serif); margin:0; color:var(--ink); }
+h1 { font-size:clamp(35px,3.3vw,50px); font-weight:600; }
+h1 i { display:inline-block; position:relative; color:var(--pine); font:600 1.44em/.95 Caveat,cursive; rotate:-4deg; }
+h1 i::after { content:''; position:absolute; inset:auto 0 -6px 0; height:9px; border-top:4px solid #dfac58; border-radius:50%; rotate:-2deg; }
+.school { margin:22px 0 10px; color:#51644a; font-size:15px; font-weight:550; }
+.school svg { font-size:21px; }
+.bio { max-width:min(38vw,460px); color:#545547; margin:0; font:16px/1.9 var(--vp-font-family-base,system-ui); }
+nav { flex-wrap:wrap; margin-top:22px; gap:14px; }
+nav a { padding:0 17px; font-size:15px; font-weight:550; min-height:42px; border-radius:9px; color:#fefdf6; border:1px solid #476148; background:linear-gradient(#637f54,#526f49); box-shadow:inset 0 1px #ffffff40,0 2px #395238; }
+nav a + a { color:#584e39; border-color:#c6b999; background:linear-gradient(#fffcf3,#f6efde); box-shadow:0 2px #d4c8ac; }
+nav a:hover { translate:0 -2px; }
+nav a:active { translate:0 2px; box-shadow:none; }
+.spread { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.27fr); gap:6%; padding:38px 0 44px; }
+.spread :deep(.data-status) { grid-column:1/-1; }
+h2 { font-size:26px; font-weight:600; line-height:1.5; }
+h2 svg { color:#906036; border-radius:50%; background:#f7e6bf; }
+.timeline { margin:23px 0 0; padding:0; list-style:none; }
+.timeline li { position:relative; padding:0 0 32px 62px; }
+.timeline li:not(:last-child)::before { content:''; position:absolute; inset:26px auto -14px 20px; border-left:2px dashed #cfc3a7; }
+.medal { position:absolute; left:0; top:2px; display:grid; place-items:center; width:41px; height:41px; border-radius:50%; background:#e6ebd9; color:#4a6743; font-size:20px; border:1px solid #bbc69f; box-shadow:inset 0 0 0 3px #fff8,0 2px #c9c8aa; }
+li:nth-child(even) .medal { color:#936238; background:#f7e8cf; border-color:#dcc299; }
+time { font:14px Georgia,serif; letter-spacing:.04em; color:#866543; }
+h3 { font-size:23px; line-height:1.45; margin:6px 0; }
+li strong { color:var(--pine); font-size:14px; background:linear-gradient(transparent 70%,#e6e9d1 0); font-weight:550; }
+li p { color:#655e50; font-size:15px; line-height:1.85; margin:8px 0; }
+li a { color:var(--pine); font-size:14px; padding-block:6px; }
+li a:hover { text-decoration:underline; }
+.notepad { align-self:start; position:relative; margin-top:10px; border:1px solid #d7cbb1; border-radius:5px 9px 8px 4px; background:linear-gradient(#f2e7cd66,transparent 35px),#fffcf3; box-shadow:0 3px #f5eeda,0 4px #cfc2ab,0 7px #eee6d3,0 8px #baa98a,2px 14px 23px -14px #734f2e66; padding:34px 30px 18px; }
+.notepad::after { content:''; position:absolute; right:8%; top:0; width:22px; height:60px; background:linear-gradient(90deg,#a3432a,#c36042 20% 80%,#a3432a); clip-path:polygon(0 0,100% 0,100% 100%,50% 81%,0 100%); }
+.binding { position:absolute; inset:-10px 12% auto 6%; display:flex; justify-content:space-between; }
+.binding i { height:23px; width:7px; background:linear-gradient(90deg,#826445,#d5bd93 30%,#fff2d1 55%,#856447); border:1px solid #95744e; border-radius:5px; box-shadow:1px 2px 2px #5a3b2755; }
+.binding i::before { content:''; position:absolute; bottom:-3px; width:11px; height:10px; margin-left:-3px; border-radius:50%; box-shadow:0 1px 1px #856d4e; }
+dl { margin:12px 0 0; }
+dl>div { display:grid; grid-template-columns:140px 1fr; gap:8px; align-items:baseline; padding:13px 0; border-top:1px dashed #dbd5bf; }
+dt { color:#425e46; font-weight:550; font-size:15px; }
+dt svg { font-size:18px; }
+dl>div:nth-child(3n+2) dt { color:#956139; }
+dl>div:nth-child(3n) dt { color:#456777; }
+dd { margin:0; font-size:14px; line-height:1.7; color:#5e5b4e; }
+@media(prefers-reduced-motion:no-preference){
+  nav a { transition:translate .2s; }
+  .panorama img { animation:landscape .85s ease-out; }
+  .panorama svg { animation:drift 10s ease-in calc(var(--n)*2.8s - 7s) infinite; }
+  .profile-copy,.timeline li[data-reveal="shown"],.notepad[data-reveal="shown"] { animation:journal-settle .55s ease-out calc(var(--step,0)*.13s) backwards; }
+  .notepad::after { transform-origin:top; transition:transform .4s; }
+  .notepad:hover::after { transform:scaleY(1.14); }
 }
-@media(max-width:400px) { .toolbox { grid-template-columns:minmax(0,1fr); } }
-@media screen and (prefers-reduced-motion:no-preference) {
-  [data-reveal="shown"] { animation:journal-settle .5s ease-out backwards; }
-  .profile-photo { animation:photo-slide .6s ease-out backwards; }
+@keyframes landscape { from { scale:1.04; opacity:.35; } }
+@keyframes drift { 0% { transform:rotate(0deg); } 26% { transform:translate(-48px,130px) rotate(170deg); } 55% { opacity:.8; transform:translate(16px,300px) rotate(365deg); } 75%,100% { opacity:0; transform:translate(-80px,450px) rotate(510deg); } }
+@media(min-width:1600px) { .panorama { right:calc((100vw - 1600px)/2); mask-image:linear-gradient(to right,transparent,#000 40% 90%,transparent),linear-gradient(#000 85%,transparent); } }
+@media(max-width:1050px){
+  .bio { max-width:45%; font-size:15px; }
+  .panorama { width:70%; mask-image:linear-gradient(to right,transparent 14%,#000 53%),linear-gradient(#000 85%,transparent); }
+  .notepad { padding-inline:20px; }
+  dl>div { grid-template-columns:1fr; gap:4px; }
+  .spread { gap:4%; }
+  .byline img { width:62px; height:62px; }
 }
-@keyframes photo-slide { from { opacity:.4; transform:translateY(10px) rotate(-3deg); } }
+@media(max-width:790px){
+  .about-cover { display:flex; flex-direction:column-reverse; }
+  .panorama { position:relative; width:100%; height:clamp(200px,42vw,310px); mask-image:linear-gradient(transparent,#000 17% 88%,transparent); }
+  .panorama img { object-position:90% center; }
+  .profile-copy { padding:28px 0 10px; }
+  .bio { max-width:none; }
+  .spread { grid-template-columns:1fr; gap:12px; padding-top:22px; }
+  .byline img { width:52px; height:52px; }
+  .school { margin:15px 0 6px; font-size:14px; }
+  .timeline li { padding-left:54px; }
+  h2 { font-size:23px; }
+  h3 { font-size:20px; }
+  .notepad { padding:28px 18px 12px; }
+}
 </style>

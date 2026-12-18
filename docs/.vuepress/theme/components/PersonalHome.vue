@@ -6,25 +6,36 @@ import PublicDataStatus from './PublicDataStatus.vue'
 import { siteState, usePublicNotes, usePublicSite } from '../data/workspace'
 import ProjectList from './ProjectList.vue'
 import DeskPostcard from '../home/DeskPostcard.vue'
-import RecentBranches from '../home/RecentBranches.vue'
+import RecentJournal from '../home/RecentJournal.vue'
 import { vReveal } from '../home/reveal'
 import ActivityCalendar from '../home/ActivityCalendar.vue'
 import { homeData } from '../data/home'
+import '@fontsource/caveat/latin-600.css'
 
 const publications = usePublicNotes()
 const workspace = usePublicSite()
 const profile = computed(() => workspace.value.profile)
 const introLines = computed(() => [
-  `在 ${profile.value.internship.company} 做 Android 开发实习。`,
-  profile.value.role === homeData.profile.role ? '我写 Java，也记遥控器的焦点分发和 Spring AI 的流式响应。' : profile.value.role,
+  profile.value.role === homeData.profile.role ? '写 Java，也写一路踩过的坑。' : profile.value.role,
+  `在 ${profile.value.internship.company} 做 ${profile.value.internship.position}。`,
 ])
 // 西文按词、中文按字排入，以免逐字动效拆散技术名词。
 const inkLines = computed(() => introLines.value.map(line => line.match(/TCL TV|Spring AI|[A-Za-z]+|./gu) ?? []))
 const introRun = ref(0)
-const recent = computed(() => publications.value.slice(0, 4))
+// 以首次发布日排序，同日沿用接口顺序，编辑不会把旧文顶到最前。
+const recent = computed(() => {
+  const seen = new Set<string>()
+  return [...publications.value]
+    .sort((a,b) => b.time.slice(0,10).localeCompare(a.time.slice(0,10)))
+    .filter(note => {
+      if (!note.path || seen.has(note.path)) return false
+      seen.add(note.path)
+      return true
+    }).slice(0,4)
+})
 const recentPaths = computed(() => new Set(recent.value.map(note => note.path)))
 const publicNotes = computed(() => new Map(publications.value.map(note => [note.path, note])))
-type PopularNote = { category: string, link: string, title: string, description: string, reads: number, likes: number }
+type PopularNote = { link: string, title: string, reads: number, likes: number }
 function selectPopular(candidates: unknown): PopularNote[] {
     if (!Array.isArray(candidates)) return []
     const ranked: PopularNote[] = []
@@ -34,30 +45,40 @@ function selectPopular(candidates: unknown): PopularNote[] {
       const note = publicNotes.value.get(candidate.link)
       const { reads, likes } = candidate
       if (!note || !Number.isSafeInteger(reads) || reads < 1 || !Number.isSafeInteger(likes) || likes < 0) continue
-      ranked.push({ category: note.series || note.tags[0] || '技术笔记', link: note.path, title: note.title, description: note.summary, reads, likes })
+      ranked.push({ link: note.path, title: note.title, reads, likes })
       seen.add(note.path)
       if (ranked.length === 4) break
     }
     return ranked
 }
 const currentPopular = computed(() => selectPopular(workspace.value.popular))
-const showPopular = computed(() => currentPopular.value.length >= 3)
-const highlights = computed(() => showPopular.value ? currentPopular.value
-  : [...new Set(workspace.value.featured)].flatMap(link => {
-      const note = publicNotes.value.get(link)
-      return note && !recentPaths.value.has(link) ? [{ link, title:note.title, description:note.summary, category:note.series || note.tags[0] }] : []
-    }).slice(0, 4))
+const chosen = ref<'popular' | 'featured'>()
+const featured = computed(() => [...new Set(workspace.value.featured)].flatMap(link => {
+  const note = publicNotes.value.get(link)
+  return note && !recentPaths.value.has(link) ? [{ link, title:note.title }] : []
+}).slice(0, 4))
+const showPopular = computed(() => !featured.value.length || (currentPopular.value.length > 0 && (chosen.value ? chosen.value === 'popular' : currentPopular.value.length >= 3)))
+const rankings = computed(() => [
+  { key:'popular', active:showPopular.value, notes:currentPopular.value },
+  { key:'featured', active:!showPopular.value, notes:featured.value },
+].filter(group => group.notes.length))
+
+function drift(event:PointerEvent) {
+  if (event.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const el = event.currentTarget as HTMLElement
+  el.style.setProperty('--drift', (event.clientX / window.innerWidth - .5) * 14 + 'px')
+}
 </script>
 
 <template>
-  <main class="personal-home">
-    <section class="hero" aria-labelledby="home-name">
+  <main class="personal-home" id="VPContent">
+    <section class="hero" aria-labelledby="home-name" @pointermove="drift">
+      <div class="scene">
+        <img src="/journal/lakeside.webp" srcset="/journal/lakeside-small.webp 1000w, /journal/lakeside.webp 1942w" sizes="(max-width:670px) 110vw, (max-width:1050px) 860px, min(74vw, 1170px)" alt="湖边的书桌上，虎斑猫望着远处雪山和松林" width="1942" height="809" fetchpriority="high">
+        <i v-for="i in 3" :key="i" :style="{ '--n':i }" aria-hidden="true"></i>
+      </div>
       <div class="identity">
-        <RouteLink class="byline" to="/about/" aria-label="了解 Jason 的经历">
-          <img class="avatar" :src="profile.avatar" alt="水彩猫咪头像" width="54" height="54">
-          <span>{{ profile.school.split(' · ')[0] }}<small>{{ profile.school.split(' · ')[1] }}</small></span>
-        </RouteLink>
-        <h1 id="home-name">你好，我是 <i>{{ profile.name }}</i>。</h1>
+        <h1 id="home-name">你好，我是 <i>{{ profile.name }}<svg viewBox="0 0 164 20" aria-hidden="true"><path d="M4 14Q78 -2 160 10Q84 6 19 18" /></svg></i>。</h1>
         <div class="intro-block">
           <p class="intro-copy" :key="introRun">
             <span class="visually-hidden">{{ introLines.join('') }}</span>
@@ -67,211 +88,167 @@ const highlights = computed(() => showPopular.value ? currentPopular.value
           </p>
           <button type="button" class="replay" aria-label="重播自我介绍" title="重播自我介绍" @click="introRun++"><JournalIcon name="refresh" /></button>
         </div>
+        <p v-if="profile.jobStatus?.visible" class="availability">{{ profile.jobStatus.text }}</p>
         <div class="actions">
-          <RouteLink class="primary" to="/notebook/"><JournalIcon name="book" /> 阅读笔记</RouteLink>
-          <a class="secondary" href="#projects"><JournalIcon name="folder" /> 查看项目</a>
-          <a class="github" :href="profile.github">GitHub <JournalIcon name="arrow-up-right" /></a>
+          <RouteLink class="primary" to="/blog/"><JournalIcon name="open-book" />阅读笔记</RouteLink>
+          <RouteLink class="secondary" to="/projects/"><JournalIcon name="folder" />查看项目</RouteLink>
         </div>
       </div>
-      <div class="photo-page"><DeskPostcard /></div>
     </section>
-
-    <section class="activity" aria-label="创作活跃">
-      <header v-reveal class="heading"><h2>最近发布</h2><RouteLink to="/blog/">全部笔记 <JournalIcon name="arrow-right" /></RouteLink></header>
-      <RecentBranches :notes="recent" />
-      <ActivityCalendar v-reveal :notes="publications" />
-    </section>
-
-    <section v-if="highlights.length" id="popular" class="home-section" aria-labelledby="highlights-title">
-      <header v-reveal class="heading"><h2 id="highlights-title">{{ showPopular ? '热门笔记' : '精选笔记' }}</h2><small>{{ showPopular ? '近 30 天' : '由站长选取' }}</small></header>
-      <div class="highlights" :class="{ ranked: showPopular }">
-        <RouteLink v-for="(note, index) in highlights" :key="note.link" v-reveal class="highlight-row" :style="{ '--step': index }" :to="note.link">
-          <div><small v-if="'category' in note" class="category">{{ note.category }}</small><h3>{{ note.title }}</h3><p>{{ note.description }}</p></div>
-          <small v-if="'reads' in note">阅读 {{ note.reads.toLocaleString('zh-CN') }} · 点赞 {{ note.likes }}</small>
-          <JournalIcon v-else name="arrow-up-right" />
-        </RouteLink>
+    <div class="pages">
+      <PublicDataStatus />
+      <div class="desk" :class="{ solo:!rankings.length }" v-if="siteState==='ready'">
+        <RecentJournal :notes="recent" />
+        <aside v-if="rankings.length" v-reveal id="popular">
+          <header class="heading">
+            <h2><img src="/journal/books.svg" alt="">{{ showPopular ? '热门笔记' : '精选笔记' }}</h2>
+            <button v-if="featured.length && currentPopular.length" @click="chosen = showPopular ? 'featured' : 'popular'">
+              <JournalIcon :name="showPopular?'book':'flame'" />{{ showPopular ? '精选' : '热门' }}
+            </button>
+          </header>
+          <div class="rank-pages">
+          <ol v-for="group in rankings" :key="group.key" :inert="!group.active" :aria-hidden="!group.active">
+            <li v-for="(note,i) in group.notes" :key="note.link" :style="{ '--step':i }">
+              <RouteLink :to="note.link">
+                <b>0{{ i+1 }}</b>
+                <div><strong>{{ note.title }}</strong>
+                  <small v-if="'reads' in note">近 30 天 · {{ note.reads }} 阅读 · {{ note.likes }} 点赞</small>
+                </div>
+              </RouteLink>
+            </li>
+          </ol>
+          </div>
+        </aside>
       </div>
-    </section>
-
-    <section id="projects" class="home-section" aria-labelledby="projects-title">
-      <header v-reveal class="heading"><h2 id="projects-title">精选项目</h2><RouteLink to="/projects/">全部项目 <JournalIcon name="arrow-right" /></RouteLink></header>
-      <ProjectList featured />
-    </section>
-    <footer id="about" v-reveal class="home-contact">
-      <div class="signature"><img :src="profile.avatar" alt="" width="48" height="48"><p><i>{{ profile.name }}</i><small>{{ profile.school.split(' · ')[0] }}</small></p></div>
-      <nav aria-label="联系方式"><a :href="profile.github">GitHub <JournalIcon name="arrow-up-right" /></a><a :href="'mailto:' + profile.email"><JournalIcon name="mail" /> 写邮件</a></nav>
-    </footer>
+      <ActivityCalendar v-if="siteState==='ready' && publications.length" v-reveal :notes="publications" />
+      <section v-if="workspace.projects.some(item=>item.featured)" id="projects">
+        <header class="heading" v-reveal><h2><JournalIcon name="folder" />精选项目</h2><RouteLink to="/projects/">全部项目 <JournalIcon name="arrow-right" /></RouteLink></header>
+        <ProjectList featured />
+      </section>
+      <footer id="about" v-reveal class="home-contact">
+        <DeskPostcard />
+        <div>
+          <RouteLink to="/about/" class="signature">{{ profile.name }}</RouteLink>
+          <p>{{ profile.school }}</p>
+          <nav aria-label="联系方式"><a :href="profile.github"><JournalIcon name="github" />GitHub</a><a :href="'mailto:' + profile.email"><JournalIcon name="mail" /> 写邮件</a></nav>
+        </div>
+      </footer>
+    </div>
   </main>
 </template>
 
 <style scoped>
 .personal-home {
-  --paper:#f6f0e4; --serif:"Songti SC","Noto Serif CJK SC","Source Han Serif SC",Georgia,serif; --script:"Kaiti SC",KaiTi,"STKaiti",var(--serif); --surface:var(--vp-c-bg); --ink:var(--vp-c-text-1); --muted:var(--vp-c-text-2);
-  --brand:var(--vp-c-brand-1); --accent:#866538; --line:#dcd4c4;
-  --zero:#e8e2d3; --one:#cbcfab; --two:#9ca879; --three:#748357; --four:#40593e;
+  --script:'Kaiti SC',KaiTi,var(--serif);
   --mono:ui-monospace,Menlo,Consolas,monospace;
-  width:min(920px,calc(100% - 64px)); margin:auto; color:var(--ink);
+  --brand:var(--pine); --zero:#e9e6d9; --one:#c2cea0; --two:#91ac76; --three:#648958; --four:#385d44;
+  color:var(--ink);
 }
-.personal-home :is(h1,h2,h3,p) { margin:0; padding:0; border:0; }
-.personal-home h2,.activity :deep(h2) { font-size:24px; line-height:1.4; font-weight:650; }
-.personal-home a { color:var(--brand); text-decoration:none; }
-.hero {
-  position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);
-  margin-top:clamp(18px,3vw,38px); border:1px solid #d6c9b0; border-radius:4px 10px 9px 3px;
-  background:#faf5e9; box-shadow:0 2px #eee6d7,0 3px #b9ad91,0 5px #e6ddc9,0 7px #738168,1px 12px 15px -12px #403c2b;
-}
-.hero::before {
-  content:""; position:absolute; inset:0 auto 0 0; width:8px; border-radius:3px 0 0 3px;
-  background:repeating-linear-gradient(43deg,#8f9b80 0 1px,#7f8d71 1px 3px);
-  border-right:1px solid #707856;
-}
-.identity { align-self:center; min-width:0; padding:clamp(21px,3.2vw,40px) clamp(16px,2.7vw,34px) clamp(22px,3.3vw,40px) clamp(24px,3.7vw,44px); }
-.identity .byline { display:inline-flex; align-items:center; gap:13px; color:#5d604e; font:600 13px/1.6 var(--serif); }
-.byline small { display:block; color:#756d59; font:12px/1.5 var(--script); }
-.avatar { width:50px; height:53px; object-fit:cover; padding:3px; background:#fffcf3; border:1px dashed #cbbda3; transform:rotate(-5deg); box-shadow:1px 2px 3px #705a3429; }
-.identity h1 i { color:#465d43; font-weight:500; }
-.identity h1 { margin:14px 0 12px; font:500 clamp(30px,4vw,48px)/1.2 Georgia,"Songti SC",serif; color:#363c31; letter-spacing:-.045em; }
-.photo-page {
-  min-width:0; position:relative; display:grid; place-items:center; align-self:stretch;
-  padding:clamp(14px,2.5vw,28px); border-radius:0 10px 8px 0;
-  background:linear-gradient(90deg,#a99a7b36,transparent 5%,#fff8e300 96%,#c4ac8830),
-    repeating-linear-gradient(0deg,transparent 0 15px,#b9a88225 15px 16px),
-    repeating-linear-gradient(90deg,transparent 0 15px,#b9a88225 15px 16px),#f2ebd9;
-  border-left:1px solid #cebfa2;
-}
-.photo-page :deep(.postcard) { width:min(100%,298px); margin:6px 0; }
-.intro-block { display:flex; align-items:flex-end; gap:4px; }
-.identity .intro-copy { color:#575b4e; font-size:15px; line-height:1.85; }
+.hero { position:relative; isolation:isolate; display:grid; align-items:center; min-height:clamp(360px,31.5vw,490px); overflow:hidden; }
+.scene { position:absolute; z-index:-1; inset:0 0 0 auto; width:min(72%,1150px); mask-image:linear-gradient(to right,transparent,#000 35%),linear-gradient(#000 87%,transparent); mask-composite:intersect; }
+.scene img { width:100%; height:100%; object-fit:cover; object-position:80% 52%; max-width:none; }
+.scene i { position:absolute; top:30%; left:calc(46% + var(--n)*12%); width:9px; height:14px; background:#dca940; border-radius:100% 0; opacity:0; }
+.identity,.pages { width:var(--frame); margin-inline:auto; }
+.identity { padding-block:40px 54px; }
+h1 { display:flex; align-items:baseline; font:600 clamp(39px,3.8vw,59px)/1.3 var(--serif); letter-spacing:-.055em; margin:0; }
+h1 i,.signature { position:relative; font:600 1.45em/1 Caveat,cursive; color:#436a49; margin-inline:.2em .09em; letter-spacing:-.04em; }
+h1 svg { position:absolute; left:2%; width:108%; bottom:-12%; fill:#dfaa51; transform:rotate(-2deg); }
+.intro-block { display:flex; align-items:flex-end; gap:6px; margin:24px 0 26px; }
+.intro-copy { margin:0; max-width:24em; color:#51564b; font-size:clamp(16px,1.3vw,19px); line-height:1.95; }
+.visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .ink-line { display:block; }
 .ink-word { display:inline-block; white-space:pre; }
-.ink-word.marked { position:relative; isolation:isolate; color:var(--ink); }
-.marked::after { content:""; position:absolute; inset:auto -.08em .32em; height:.3em; z-index:-1; background:#d7dfc8; border-radius:65% 22% 60% 30%; transform:rotate(-2deg); transform-origin:left; }
-.visually-hidden { position:absolute; overflow:hidden; width:1px; height:1px; clip-path:inset(50%); }
-.replay { color:#746b56; font:18px/1 Georgia,serif; padding:6px; }
-.actions,.home-contact nav { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
-.actions { margin-top:16px; gap:10px; }
-.actions a,.heading a,.home-contact a { display:inline-flex; gap:7px; align-items:center; min-height:44px; font-size:15px; }
-.actions .primary,.actions .secondary { font:600 16px var(--serif); padding:0 16px; border:1px solid #cac1ad; border-radius:4px 8px 5px 4px; box-shadow:0 2px 0 #d7cdb9; }
-.actions .primary { background:linear-gradient(#e9e8d7,#dedfc9); border-color:#b7b9a0; color:#414a35; box-shadow:inset 0 1px #fcfaef,0 2px 0 #bbbba3; }
-.actions .secondary { background:#f5f0e3; color:#56432d; }
-.actions .github { font:italic 16px Georgia,serif; color:#675c49; padding-inline:3px; }
-@media(prefers-reduced-motion:no-preference) {
-  .avatar,.identity h1,.actions { animation:arrive .55s cubic-bezier(.22,.8,.34,1) backwards; }
-  .ink-word { animation:ink-in .42s cubic-bezier(.2,.8,.25,1) var(--delay) backwards; }
-  .marked::after { animation:pencil-stroke .65s ease-out .72s backwards; }
-  .actions { animation-delay:.32s; }
-  .highlight-row,.actions a { transition:transform .2s ease,box-shadow .2s ease; }
-  .actions a:hover,.highlight-row:hover { transform:translateY(-2px); }
+.marked { background:linear-gradient(transparent 70%,#dce1bd 0 89%,transparent 90%); }
+.replay { padding:5px; color:#817d69; font-size:14px; }
+.replay:hover { color:var(--pine); transform:rotate(35deg); }
+.actions,.actions a,.heading,.heading h2,.heading a,.heading button,.home-contact nav,.home-contact nav a { display:flex; align-items:center; }
+.availability { margin:-10px 0 16px; color:var(--pine); }
+.actions { gap:14px; }
+.actions a { padding:0 20px; height:45px; border-radius:9px; border:1px solid #c6b999; color:#584e39; background:linear-gradient(#fffcf3,#f6efde); box-shadow:inset 0 1px #ffffff80,0 2px #d4c8ac,0 5px 8px #4634120b; gap:9px; font-size:15px; font-weight:550; }
+.actions .primary { background:linear-gradient(#637f54,#526f49); border-color:#49633d; color:white; box-shadow:inset 0 1px #ffffff40,0 2px #395238,0 6px 9px #41481e16; }
+.actions a:hover { translate:0 -2px; }
+.actions a:active { translate:0 2px; box-shadow:none; }
+.actions svg { font-size:17px; }
+.desk { display:grid; grid-template-columns:minmax(0,1.85fr) minmax(0,1fr); gap:clamp(26px,3.8vw,58px); margin-top:30px; align-items:stretch; }
+.desk.solo { grid-template-columns:1fr; }
+.heading { justify-content:space-between; margin-bottom:18px; }
+.heading h2,.pages :deep(.period h2) { font:600 26px/1.4 var(--serif); margin:0; gap:10px; letter-spacing:.025em; }
+.heading img { width:34px; height:34px; }
+.heading a,.heading button { gap:6px; font-size:14px; color:#626e50; min-height:35px; }
+.heading a:hover,.heading button:hover { text-decoration:underline; text-underline-offset:4px; }
+#popular,.desk :deep(.latest) { display:flex; flex-direction:column; padding-block:21px 13px; padding-right:24px; border:1px solid #ded4bd; box-shadow:0 3px 0 -1px #fefbf0,0 4px 0 -1px #dbcfb7,0 10px 23px -14px #664c284d; }
+#popular { position:relative; padding-left:24px; background:linear-gradient(115deg,#fffdf6,#faf5e7); border-radius:5px 12px 6px 5px; }
+#popular::before { content:''; width:77px; height:21px; position:absolute; top:-10px; left:calc(50% - 39px); background:repeating-linear-gradient(45deg,#faf7e025 0 5px,#d8daba33 5px 10px),#b1ba91c7; rotate:-5deg; clip-path:polygon(1% 0,100% 0,98% 20%,100% 50%,98% 80%,100% 100%,0 100%,2% 75%,0 50%,2% 25%); }
+.desk :deep(.heading) { display:flex; align-items:center; justify-content:space-between; margin:0 0 5px; }
+.desk :deep(.heading h2) { display:flex; align-items:center; gap:10px; font:600 23px/1.4 var(--serif); letter-spacing:.025em; margin:0; }
+.desk :deep(.heading img) { width:32px; height:32px; }
+.desk :deep(ol) { flex:1; display:grid; grid-auto-rows:1fr; list-style:none; margin:0; padding:0; }
+.desk :deep(li) { min-width:0; margin:0; }
+/* 两份榜单共用一个网格区域，切换时保留较高一份的自然高度。 */
+.rank-pages { display:grid; flex:1; grid-template-columns:minmax(0,1fr); }
+.rank-pages ol { grid-area:1/1; }
+.rank-pages ol[inert] { visibility:hidden; }
+#popular li { display:grid; align-content:center; }
+#popular li a div { min-width:0; }
+#popular li strong { overflow-wrap:anywhere; }
+.desk :deep(li+li) { border-top:1px dashed #dcd4c2; }
+li a { display:flex; gap:14px; align-items:baseline; padding:15px 0; }
+li b { flex:none; color:#b47a46; font:600 24px/1 Caveat,cursive; }
+li strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:15px; line-height:1.75; font-weight:500; }
+li small { display:block; margin-top:5px; color:#776a52; }
+li a:hover { color:#64814c; translate:3px; }
+#projects,.home-contact { margin-top:48px; }
+.home-contact { display:flex; gap:6%; justify-content:center; align-items:center; padding:10px 28px; border-block:1px dashed #cfc6af; background:linear-gradient(110deg,#f4efdf,transparent); }
+.home-contact :deep(.postcard) { width:225px; }
+.signature { font-size:44px; margin:0; }
+.home-contact p { margin:8px 0; font-size:14px; color:#6a6351; }
+.home-contact nav { gap:20px; font-size:14px; }
+.home-contact nav a { gap:7px; min-height:40px; color:var(--pine); }
+@media(prefers-reduced-motion:no-preference){
+  .scene img { transform:scale(1.02) translateX(var(--drift,0px)); transition:transform .9s ease-out; animation:paint 1.1s ease-out; }
+  .scene i { animation:leaf 12s ease-in calc(var(--n)*3.1s) infinite; }
+  .actions a,li a,.replay { transition:translate .22s,transform .3s; }
+  h1,.actions,[data-reveal="shown"],ol:not([inert]) li { animation:journal-settle .55s ease-out backwards; }
+  .actions { animation-delay:.35s; }
+  li { animation-delay:calc(var(--step)*110ms); }
+  .ink-word { animation:write .38s ease-out var(--delay) backwards; }
+  h1 svg { transform-origin:left; animation:underline .6s .36s ease-out backwards; }
 }
-@media(prefers-reduced-motion:no-preference) {
-  .actions :is(.primary,.secondary):active { transform:translateY(2px); box-shadow:inset 0 1px 2px #75674733; }
-  .home-contact::after { transform-origin:center top; transition:transform .35s ease, filter .35s; }
-  .home-contact:focus-within::after,.home-contact:hover::after { transform:perspective(600px) rotateX(12deg); filter:drop-shadow(0 2px 1px #826d4833); }
+@keyframes paint { from { opacity:.4; scale:1.045; } }
+@keyframes leaf { 0% { transform:translate(70px,-130px) rotate(0deg); } 8%,36% { opacity:.75; } 25% { transform:translate(-40px,55px) rotate(260deg); } 47%,100% { transform:translate(-130px,220px) rotate(510deg); opacity:0; } }
+@keyframes underline { from { scale:0 1; } }
+@keyframes write { from { opacity:0; transform:translateY(5px) rotate(4deg); } }
+@media(min-width:1600px) { .scene { right:calc((100vw - 1600px)/2); mask-image:linear-gradient(to right,transparent,#000 34% 94%,transparent),linear-gradient(#000 87%,transparent); } }
+@media(max-width:1050px) {
+  .scene { width:75%; mask-image:linear-gradient(to right,transparent 8%,#000 42%),linear-gradient(#000 87%,transparent); }
+  .desk { grid-template-columns:minmax(0,1.52fr) minmax(0,1fr); }
+  #popular,.desk :deep(.latest) { padding-block:18px 10px; padding-right:16px; }
+  #popular { padding-left:16px; }
+  li a { gap:10px; padding:12px 0; }
 }
-@media screen and (prefers-reduced-motion:no-preference) {
-  .photo-page { transform-origin:left center; animation:open-spread .78s cubic-bezier(.18,.72,.21,1) backwards; }
-  .photo-page :deep(.postcard) { animation:place-photo .65s ease-out .14s backwards; }
-  .heading,.highlight-row,.home-contact,.activity :deep(.calendar) { --entry-delay:0ms; }
-  .highlight-row { --entry-delay:calc(var(--step) * 100ms); }
-  :is(.heading,.highlight-row,.home-contact)[data-reveal="waiting"],.activity :deep(.calendar[data-reveal="waiting"]) { opacity:0; }
-  :is(.heading,.highlight-row,.home-contact)[data-reveal="shown"],.activity :deep(.calendar[data-reveal="shown"]) {
-    animation:place-on-page .52s cubic-bezier(.2,.75,.25,1) var(--entry-delay) backwards;
-  }
-  .highlight-row { --entry-tilt:-1deg; }
-  .highlight-row:nth-child(even) { --entry-tilt:1deg; }
-  .highlight-row[data-reveal="shown"]::before { transform-origin:top; animation:set-bookmark .42s ease-out calc(var(--entry-delay) + 150ms) backwards; }
-  .home-contact { --entry-tilt:-.65deg; --entry-x:-8px; }
-  .home-contact[data-reveal="shown"] .signature img { animation:stamp-letter .42s ease-out .17s backwards; }
-  .heading { position:relative; }
-  .heading[data-reveal="shown"] { border-bottom-color:transparent; }
-  .heading::after { content:""; position:absolute; inset:auto 0 -1px; height:1px; background:var(--line); transform-origin:left; }
-  .heading[data-reveal="shown"]::after { animation:rule-in .58s ease-out backwards; }
-  :is(.heading,.highlight-row,.home-contact)[data-reveal]:focus-within,.activity :deep(.calendar[data-reveal]:focus-within) { animation:none; opacity:1; }
+@media(max-width:850px) {
+  .scene { width:71%; mask-image:linear-gradient(to right,transparent 14%,#000 50%),linear-gradient(#000 87%,transparent); }
+  .hero { min-height:316px; }
+  .intro-copy { font-size:15px; }
+  .actions a { padding-inline:15px; }
+  h1 { font-size:35px; }
+  .desk { grid-template-columns:minmax(0,1fr); gap:30px; }
+  .desk :deep(ol) { grid-auto-rows:auto; }
+  .desk :deep(.heading h2) { font-size:21px; gap:6px; }
 }
-@keyframes open-spread { from { transform:perspective(1100px) rotateY(-12deg); } }
-@keyframes place-photo {
-  from { translate:0 -13px; rotate:-3deg; opacity:.25; }
-  70% { translate:0 1px; rotate:.55deg; }
+@media(max-width:670px) {
+  .hero { display:flex; flex-direction:column-reverse; }
+  .identity { padding:26px 0 0; }
+  .scene { position:relative; width:100%; height:clamp(186px,50vw,260px); margin-top:5px; mask-image:linear-gradient(transparent,#000 23% 87%,transparent); }
+  .scene img { object-position:87% center; }
+  h1 { font-size:clamp(31px,8.8vw,41px); }
+  .intro-block { margin:16px 0; }
+  .actions a { font-size:14px; height:41px; }
+  .heading h2,.pages :deep(.period h2) { font-size:22px; }
+  .heading { margin-bottom:12px; }
+  .desk { margin-top:16px; }
+  .home-contact { flex-direction:column; padding:12px; text-align:center; }
+  .home-contact nav { justify-content:center; }
+  .home-contact :deep(.postcard) { width:min(100%,310px); }
 }
-@keyframes place-on-page { from { opacity:0; translate:var(--entry-x,0) 10px; rotate:var(--entry-tilt,0deg); } }
-@keyframes set-bookmark { from { scale:1 .2; } 70% { scale:1 1.08; } }
-@keyframes stamp-letter { from { opacity:.4; scale:1.09; } 65% { scale:.97; } }
-@keyframes rule-in { from { scale:0 1; } }
-@keyframes pencil-stroke { from { transform:rotate(-2deg) scaleX(0); } }
-@keyframes arrive { from { opacity:0; transform:translateY(10px); } }
-@keyframes ink-in { from { opacity:0; transform:translateY(.35em) rotate(3deg); } }
-.heading,.home-contact { display:flex; align-items:center; justify-content:space-between; gap:16px; }
-.heading { margin-bottom:15px; }
-.heading a { color:#795b36; font:500 16px var(--script); text-underline-offset:5px; }
-.activity { margin-top:22px; }
-.heading h2,.calendar-title h2 { font-family:Georgia,"Songti SC","Noto Serif CJK SC",serif; }
-.heading { border-bottom:1px solid var(--line); padding-bottom:8px; } .activity .heading,.home-section { margin-top:48px; }
-.category,.heading small { font:13px/1.5 var(--mono); color:var(--muted); }
-.highlights { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 20px; }
-.highlight-row { display:flex; position:relative; flex-direction:column; gap:14px; padding:20px 22px 16px; background:linear-gradient(90deg,#d4c9b0 0,#eee5d2 4px,#fffbf1 10px,#fffaf0 92%,#f7efdf); border:1px solid #dfd5bf; border-radius:2px; box-shadow:0 2px #fcf6e8,0 3px #cfc1a7,0 5px #f5efdf,0 6px #d5c8b1,2px 10px 12px -8px #6a563888; transform-origin:8px center; }
-.highlight-row::before { content:""; position:absolute; right:18px; top:-1px; width:11px; height:21px; background:#a9b498; clip-path:polygon(0 0,100% 0,100% 100%,50% 77%,0 100%); }
-.highlight-row::after { content:""; position:absolute; right:-1px; bottom:-1px; width:19px; height:19px; background:linear-gradient(135deg,#f7efdd 38%,#dfd2b6 49%,#f8f1e1 55%,var(--surface) 57%); transform-origin:right bottom; }
-@media(prefers-reduced-motion:no-preference) {
-  .highlight-row::after,.highlight-row::before { transition:transform .32s ease; }
-  .highlights .highlight-row:is(:hover,:focus-visible) { transform:perspective(850px) rotateY(-3deg) translateY(-3px); box-shadow:0 2px #fff9ed,0 4px #d7cab1,3px 11px 14px -6px #68553b66; }
-  .highlight-row:is(:hover,:focus-visible)::after { transform:scale(1.65); }
-  .highlight-row:is(:hover,:focus-visible)::before { transform:scaleY(1.28); transform-origin:top; }
-}
-.highlight-row:nth-child(even)::before { background:#c69d72; }
-.highlight-row .category { color:#795f3e; font:14px/1.6 var(--script); }
-.highlight-row h3 { margin-top:7px; color:#373b30; font:600 20px/1.5 var(--serif); }
-.highlight-row p { margin-top:7px; color:#676052; font-size:14px; line-height:1.8; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-.highlight-row > small { margin-top:auto; padding-top:8px; border-top:1px dotted #cec2ad; color:#746b5d; font:12px/1.6 var(--mono); }
-.home-contact {
-  position:relative; isolation:isolate; padding:30px 34px; margin:58px 0 0; color:#554c3d;
-  border:1px solid #d8cbb3; border-radius:3px; background:#f2ebdb;
-  box-shadow:inset 0 1px #fffaf0,0 2px #dfd2ba,1px 7px 11px -6px #745b3990;
-}
-.home-contact::before { content:""; position:absolute; inset:0 0 auto; height:5px; background:repeating-linear-gradient(125deg,#a97b65 0 11px,#f0e9d9 11px 22px,#869486 22px 33px,#f0e9d9 33px 44px); opacity:.65; }
-.home-contact::after { content:""; pointer-events:none; position:absolute; inset:6px 16% 0; z-index:-1; background:linear-gradient(155deg,transparent 49%,#bba98b60 50%,transparent 51%) left/50% 100% no-repeat,linear-gradient(205deg,transparent 49%,#bba98b60 50%,transparent 51%) right/50% 100% no-repeat; }
-.home-contact nav { padding-left:10px; }
-.signature { display:flex; align-items:center; gap:14px; }
-.signature img { width:60px; height:66px; padding:4px; object-fit:cover; outline:1px dashed #b7a78b; outline-offset:-3px; background:#fff9e9; border:3px dotted #d3c7ae; border-radius:1px; transform:rotate(-5deg); box-shadow:0 1px 3px #654f312b; }
-.signature i,.signature small { display:block; }
-.signature i { font:italic 27px Georgia,serif; }
-.signature small { margin-top:3px; font:14px var(--script); }
-.home-contact a { color:#664f32; font:16px var(--script); }
-.home-section,.home-contact { scroll-margin-top:88px; }
-@media(hover:hover){.actions a:hover,.heading a:hover,.projects a:hover {text-decoration:underline;}}
-@media(max-width:767px){
-  .personal-home { width:calc(100% - 40px); padding-top:14px; }
-  .hero { margin-top:4px; grid-template-columns:minmax(0,1.22fr) minmax(0,.87fr); }
-  .identity { padding:20px 12px 20px 23px; }
-  .identity h1 { margin:12px 0 8px; }
-  .identity .intro-copy { font-size:14px; }
-  .actions .github { font-size:14px; }
-  .highlights { grid-template-columns:1fr; }
-
-  .heading {gap:8px;} .activity .heading,.home-section,.home-contact {margin-top:32px;} .home-contact {flex-wrap:wrap; padding:18px;} .actions {gap:8px;} .actions :is(.primary,.secondary) {padding-inline:11px;}
-}
-@media(max-width:559px) {
-  .personal-home { width:calc(100% - 30px); }
-  .hero { display:flex; flex-direction:column; }
-  .identity { width:100%; box-sizing:border-box; padding:18px 16px 14px 24px; }
-  .identity .byline { gap:9px; }
-  .avatar { width:38px; height:40px; }
-  .identity h1 { font-size:32px; }
-  .actions { margin-top:11px; }
-  .photo-page {
-    border:0; border-top:1px dashed #c9bda2; margin-left:8px; padding:10px 14px 12px; border-radius:0 0 8px;
-  }
-  .photo-page :deep(.postcard) { width:100%; margin:0; }
-}
-@media(max-width:360px) {
-  .actions { gap:7px; }
-  .actions :is(.primary,.secondary) { font-size:14px; padding-inline:8px; }
-}
-:global(html:has(.personal-home)) {
-  --vp-c-bg:#faf9f5; --vp-c-bg-soft:#f1f1eb; --vp-c-text-1:#333a35; --vp-c-text-2:#616960;
-  --vp-c-brand-1:#406653; --vp-c-brand-soft:#e3ece3; --vp-nav-bg-color:#faf9f5e8;
-}
-:global(.vp-home-custom:has(.personal-home)) { padding:0; }
-:global(.vp-home-custom:has(.personal-home) > .container) { max-width:none; }
-:global(.vp-home:has(.personal-home)) { animation:none; }
-:global(body:has(.personal-home)::before),:global(body:has(.personal-home)::after) { content:none; }
 </style>

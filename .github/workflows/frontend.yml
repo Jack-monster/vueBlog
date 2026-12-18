@@ -1,0 +1,83 @@
+name: 博客前端
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 校验与构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --registry=https://registry.npmjs.org --replace-registry-host=always --no-audit --no-fund
+      - run: npm run docs:check
+      - run: npm run docs:build
+        env:
+          VITE_API_BASE_URL: ''
+      - name: 检查页面和插画并打包
+        working-directory: docs/.vuepress/dist
+        run: |
+          for file in index.html {about,projects,workspace,blog,blog/tags,blog/archives,notebook}/index.html journal/{covers,xian}.webp; do
+            test -s "$file"
+          done
+          tar -czf "$RUNNER_TEMP/site.tgz" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: site
+          path: ${{ runner.temp }}/site.tgz
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    name: 发布到生产站
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: production
+      url: https://jasonzhang.net.cn/
+    concurrency:
+      group: blog-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: site
+      - name: 核对主分支、上传与验证
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOST: ${{ secrets.BLOG_HOST }}
+          HOST_KEY: ${{ secrets.BLOG_HOST_KEY }}
+          DEPLOY_KEY: ${{ secrets.BLOG_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "该提交已被更新的提交取代，跳过发布"
+            exit 0
+          fi
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$tmp/key"
+          printf '%s %s\n' "$HOST" "$HOST_KEY" > "$tmp/known_hosts"
+          digest=$(sha256sum site.tgz | cut -d' ' -f1)
+          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=20 -o ConnectionAttempts=3 \
+            -i "$tmp/key" "root@$HOST" "publish $digest" < site.tgz
+          curl -fsS --retry 3 --max-time 25 https://jasonzhang.net.cn/ > "$tmp/live"
+          tar -xOf site.tgz ./index.html | cmp - "$tmp/live"

@@ -5,4 +5,4 @@ createTime: 2026/12/11 10:35:01
 permalink: /SpringAI/
 ---
 
-- [SpringAI中的响应式编程](./SpringAI中的响应式编程.md)
+- [SpringAI中的响应式编程](/SpringAI/9pd2f8ke/)

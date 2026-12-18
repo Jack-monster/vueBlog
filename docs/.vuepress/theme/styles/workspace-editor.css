@@ -1,0 +1,34 @@
+.desk-editor { container:editor / inline-size; min-width:0; }
+.desk-editor fieldset { min-width:0; border:0; margin:0; padding:0; }
+.desk-editor .editor-tools,.desk-editor .sheet-title,.desk-editor .save-line,.desk-editor .button-line {
+  display:flex; align-items:center; gap:10px 15px; flex-wrap:wrap;
+}
+.desk-editor .editor-tools:not(.profile-tabs) { justify-content:space-between; margin-bottom:18px; }
+.desk-editor .editor-tools .paper-select { flex:1; }
+.desk-editor .sheet-title { justify-content:space-between; margin-bottom:16px; }
+.desk-editor :is(h2,h3) { display:flex; align-items:center; gap:10px; font:600 24px/1.5 var(--journal-serif); margin:0; }
+.desk-editor h3 { font-size:20px; }
+.desk-editor h2 svg { color:#647652; }
+.desk-editor h2 small { font:italic 18px Georgia,serif; color:#996334; }
+.desk-editor button,.desk-editor .picker { display:inline-flex; align-items:center; gap:7px; min-height:40px; font-size:14px; cursor:pointer; }
+.desk-editor button:disabled { opacity:.48; cursor:default; }
+.desk-editor button:not(.journal-button):not(:disabled):hover { color:#946124; }
+.desk-editor .journal-button { background:linear-gradient(#fffcf5,#f5ebd9); border-color:#cdb995; color:#654f31; box-shadow:0 2px #d7c6a6; border-radius:6px; }
+.desk-editor .ink { background:linear-gradient(#607952,#496244); border-color:#475938; color:#fffbed; box-shadow:0 2px #344e2d,inset 0 1px #ffffff30; }
+.desk-editor .journal-button:not(:disabled):hover { filter:brightness(1.04); }
+.desk-editor .editor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 22px; }
+.desk-editor .editor-grid label { display:grid; gap:6px; min-width:0; }
+.desk-editor .editor-grid { font-size:14px; line-height:1.65; color:#514d3e; }
+.desk-editor .wide { grid-column:1/-1; }
+.desk-editor .editor-grid :is(input,textarea) { width:100%; resize:vertical; background:#fffdf7; border-color:#d7c9ae; box-shadow:inset 0 1px 3px #705b2a0e; }
+.desk-editor .save-line { position:relative; padding:14px 0 10px; border-top:1px dashed #d8caac; margin-top:20px; background:var(--journal-paper); color:#526049; }
+.desk-editor .save-line small { font-size:13px; color:#796b55; }
+@container editor (max-width:580px) {
+  .desk-editor .editor-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .desk-editor .save-line,.desk-editor .editor-tools:not(.profile-tabs) { gap:10px; }
+  .desk-editor .save-line .ink { width:100%; }
+  .desk-editor .editor-grid :is(input,textarea) { font-size:16px; }
+  .desk-editor h2 { font-size:21px; }
+  .desk-editor .journal-button { padding-inline:10px; }
+}
+.desk-editor .upgrade-note { font-size:14px; line-height:1.65; color:#795229; margin:0 0 16px; padding-left:11px; border-left:3px solid #cfa663; }
