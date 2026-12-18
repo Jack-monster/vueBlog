@@ -34,7 +34,7 @@ jobs:
             test -s "$file"
           done
           tar -czf "$RUNNER_TEMP/site.tgz" .
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           name: site
@@ -55,7 +55,7 @@ jobs:
       group: blog-production
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: site
       - name: 核对主分支、上传与验证
